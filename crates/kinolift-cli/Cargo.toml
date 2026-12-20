@@ -59,7 +59,7 @@ version = "0.2.191"
 # cleanly when the console closes; SetDefaultDllDirectories, to keep the
 # current directory out of the DLL search (already in the build through
 # ctrlc, with these features).
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_Threading"] }
 
 [lints]
 workspace = true

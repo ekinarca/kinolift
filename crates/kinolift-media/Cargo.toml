@@ -31,7 +31,7 @@ rustix = { version = "1.1.6", features = ["process"] }
 
 # ...and a job object on Windows (windows-sys is already in the build).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [dev-dependencies]
 # A test catches the terminal's Ctrl-C the way the CLI does, without unsafe

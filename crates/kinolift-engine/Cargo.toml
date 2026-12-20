@@ -34,7 +34,7 @@ libc = "0.2.191"
 [target.'cfg(windows)'.dependencies]
 # The free space on the output's drive (GetDiskFreeSpaceExW); the version
 # the workspace already builds for the CLI.
-windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem"] }
 
 [lints]
 workspace = true
