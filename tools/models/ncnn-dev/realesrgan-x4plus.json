@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "realesrgan-x4plus",
+  "param": "realesrgan-x4plus.param",
+  "bin": "realesrgan-x4plus.bin",
+  "param_sha256": "35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86",
+  "bin_sha256": "713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf",
+  "scale": 4,
+  "input_blob": "data",
+  "output_blob": "output",
+  "channel_order": "rgb",
+  "input_range": "unit",
+  "output_range": "unit",
+  "align": 1,
+  "pad": 10,
+  "context": 64,
+  "license": "BSD-3-Clause",
+  "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip",
+  "notes": "RRDBNet (23 blocks) x4, two nearest 2x Interp upsamplers; heavy, use small tiles on low-memory GPUs. Context 64: measured; tiled fp16 output stops improving against whole-frame output beyond it."
+}

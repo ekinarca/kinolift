@@ -1,0 +1,23 @@
+Microsoft Visual C++ runtime files (Windows archives only)
+
+The Windows archive of Kinolift contains unmodified copies of Microsoft Visual C++ runtime DLLs,
+placed next to kinolift.exe so that it starts on Windows installations without the Visual C++
+Redistributable. They come from the "Microsoft.VC14x.CRT" and "Microsoft.VC14x.OpenMP" folders of
+the Visual Studio installation that built the archive; BUILDINFO.txt lists the exact files and
+the redistributable version. kinolift.exe needs them because the ncnn inference library is
+compiled with the dynamic C++ runtime and with OpenMP (vcomp140.dll).
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+These files are Distributable Code under the Microsoft Software License Terms for Microsoft
+Visual Studio and are redistributed under those terms, not under Kinolift's licences
+(AGPL-3.0-only for the kinolift program, Apache-2.0 for the Kinolift libraries). Among other
+conditions, those terms do not permit modifying the files, or reverse engineering, decompiling
+or disassembling them except where applicable law permits it.
+
+  Licence terms:  https://visualstudio.microsoft.com/license-terms/
+  Redistribution: https://learn.microsoft.com/visualstudio/releases/2022/redistribution
+
+If the Visual C++ Redistributable (x64) is installed system-wide, Windows still loads the copies
+next to kinolift.exe first. To use the system copies instead, delete the bundled vcruntime*.dll,
+msvcp*.dll and vcomp*.dll files; the official installer is at https://aka.ms/vs/17/release/vc_redist.x64.exe

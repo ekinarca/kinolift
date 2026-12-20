@@ -1,0 +1,60 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "macos",
+      "name": "macOS 15.3",
+      "version": {
+        "major": 15,
+        "minor": 3,
+        "patch": 0
+      },
+      "build": null,
+      "kernel": "24.3.0",
+      "process_arch": "aarch64",
+      "machine_arch": "aarch64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "Apple M1",
+      "vendor": "Apple",
+      "arch": "aarch64",
+      "physical_cores": 8,
+      "logical_cores": 8,
+      "performance_cores": 4,
+      "efficiency_cores": 4,
+      "frequency_mhz": 3204,
+      "features": [
+        "neon",
+        "fp16",
+        "dotprod"
+      ]
+    },
+    "memory": {
+      "total_bytes": 8589934592,
+      "available_bytes": 2900000000,
+      "swap_total_bytes": 0,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "metal": [
+      {
+        "name": "Apple M1",
+        "registry_id": 4294968600,
+        "unified_memory": true,
+        "recommended_working_set": 5726623744,
+        "current_allocated": 0,
+        "low_power": false,
+        "removable": false,
+        "headless": false,
+        "apple_family": 7,
+        "mac2": true,
+        "metal3": true,
+        "metal4": false,
+        "architecture": "applegpu_g13g",
+        "gpu_cores": 8
+      }
+    ]
+  }
+}

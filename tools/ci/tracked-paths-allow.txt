@@ -1,0 +1,51 @@
+# Folders that tools/ci/check-tracked-paths.sh lets pass in tracked files: shared folders,
+# GitHub's runners, placeholders, and the made-up people and drives of tests and docs. One per
+# line, exactly as the check lists it (a backslash written twice in source code is listed once).
+# Blank lines and lines starting with # are ignored.
+#
+# Never add a real person's or machine's folder, or macOS's per-user temporary folders: tests use
+# temporary folders, and docs relative paths or <placeholders>.
+
+# Folders every user of a system shares.
+/Users/Shared
+C:\Users\Public
+/System/Volumes/Data
+
+# GitHub's runners, the same for everyone (C:\Users\RUNNER~1 is runneradmin's short 8.3 name).
+/home/runner
+C:\Users\runneradmin
+C:\Users\RUNNER~1
+
+# Placeholders in docs and comments.
+/Users/NAME
+/home/NAME
+C:\Users\NAME
+
+# Made-up people and drives in tests and docs (the redaction tests, catalog.rs's portable layouts,
+# kinolift-ncnn's non-ASCII path test, tools/tests).
+/Users/jdoe
+/home/jdoe
+C:\Users\jdoe
+c:\users\jdoe
+/Volumes/Work
+/Users/al
+/Users/al.old
+/Users/alice
+/Users/alice.old
+/Users/alice2
+/Users/Alice
+/Users/me
+/Users/Çağrı
+/home/al
+/home/alice
+/home/bob
+/home/tester
+/home/user
+/home/x
+C:\Users\Al
+C:\Users\Alice
+C:\Users\Runner
+c:\Users\me
+c:\users\alice
+/Volumes/Backup
+/Volumes/USB

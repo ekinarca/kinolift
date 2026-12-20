@@ -1,0 +1,56 @@
+[package]
+name = "kinolift-ncnn"
+description = "Safe ncnn wrapper for Kinolift: Real-ESRGAN-class image-to-image models on Vulkan (any GPU, MoltenVK on macOS) or the CPU, with hash-checked models and weight blending"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+keywords = ["ncnn", "vulkan", "inference", "super-resolution", "upscaling"]
+categories = ["api-bindings", "multimedia::images", "computer-vision"]
+
+[dependencies]
+kinolift-ncnn-sys = { path = "../kinolift-ncnn-sys", version = "0.1.0" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2 = "0.11.3"
+
+[dev-dependencies]
+# The same crate with its test hook compiled in: tests/fault_injection.rs makes chosen Vulkan
+# device allocations fail. Dev-dependency features apply only to builds that include this
+# crate's tests, examples or benches.
+kinolift-ncnn-sys = { path = "../kinolift-ncnn-sys", version = "0.1.0", features = ["fault-injection"] }
+proptest.workspace = true
+tempfile = "3.27.0"
+
+[[test]]
+name = "live"
+path = "tests/live.rs"
+
+[[test]]
+name = "driver_fallback"
+path = "tests/driver_fallback.rs"
+
+[[test]]
+name = "fault_injection"
+path = "tests/fault_injection.rs"
+
+[[test]]
+name = "native_log"
+path = "tests/native_log.rs"
+
+[[test]]
+name = "denoise"
+path = "tests/denoise.rs"
+
+[[bench]]
+name = "tile_throughput"
+path = "benches/tile_throughput.rs"
+harness = false
+
+[lints]
+workspace = true

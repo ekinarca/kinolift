@@ -1,0 +1,138 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "linux",
+      "name": "Ubuntu 24.04.3 LTS",
+      "version": {
+        "major": 24,
+        "minor": 4,
+        "patch": 0
+      },
+      "build": null,
+      "kernel": "6.14.0-33-generic",
+      "process_arch": "x86_64",
+      "machine_arch": "x86_64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "13th Gen Intel(R) Core(TM) i9-13900KF",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "performance_cores": null,
+      "efficiency_cores": null,
+      "frequency_mhz": 3000,
+      "features": [
+        "sse4_2",
+        "avx",
+        "avx2",
+        "fma",
+        "f16c",
+        "avx_vnni"
+      ]
+    },
+    "memory": {
+      "total_bytes": 67185446912,
+      "available_bytes": 58000000000,
+      "swap_total_bytes": 8589934592,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "nvml": {
+      "driver_version": "580.95.05",
+      "cuda_driver_version": 13000,
+      "devices": [
+        {
+          "index": 0,
+          "name": "NVIDIA GeForce RTX 4090",
+          "uuid": "6f2a9c1e-4b7d-8e30-a1f2-3c4d5e6f7a8b",
+          "bus_id": "0000:01:00.0",
+          "pci_device_id": 646189278,
+          "pci_subsystem_id": 377229534,
+          "cc_major": 8,
+          "cc_minor": 9,
+          "memory_total": 25757220864,
+          "memory_free": 25249710080,
+          "memory_used": 507510784
+        }
+      ]
+    },
+    "vulkan": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 4090",
+        "api_version": "1.4.312",
+        "vendor_id": 4318,
+        "device_id": 9860,
+        "device_type": "discrete_gpu",
+        "driver_version_raw": 2434253120,
+        "driver_version": "580.95.05",
+        "driver_id": "nvidia_proprietary",
+        "driver_name": "NVIDIA",
+        "driver_info": "580.95.05",
+        "device_uuid": "6f2a9c1e-4b7d-8e30-a1f2-3c4d5e6f7a8b",
+        "luid": null,
+        "pci_bus": "0000:01:00.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 26015170560,
+        "heaps": [
+          {
+            "size_bytes": 25757220864,
+            "device_local": true,
+            "budget_bytes": 24641536000,
+            "usage_bytes": 503316480
+          },
+          {
+            "size_bytes": 34359738368,
+            "device_local": false,
+            "budget_bytes": 32212254720,
+            "usage_bytes": 0
+          },
+          {
+            "size_bytes": 257949696,
+            "device_local": true,
+            "budget_bytes": 251658240,
+            "usage_bytes": 0
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      },
+      {
+        "index": 1,
+        "name": "llvmpipe (LLVM 19.1.1, 256 bits)",
+        "api_version": "1.4.305",
+        "vendor_id": 65541,
+        "device_id": 0,
+        "device_type": "cpu",
+        "driver_version_raw": 1,
+        "driver_version": "0.0.1",
+        "driver_id": "mesa_llvmpipe",
+        "driver_name": "llvmpipe",
+        "driver_info": "Mesa 25.0.7-0ubuntu0.24.04.2 (LLVM 19.1.1)",
+        "device_uuid": null,
+        "luid": null,
+        "pci_bus": null,
+        "has_compute_queue": true,
+        "device_local_bytes": 68719476736,
+        "heaps": [
+          {
+            "size_bytes": 68719476736,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      }
+    ]
+  }
+}

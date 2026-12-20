@@ -1,0 +1,65 @@
+[package]
+name = "kinolift-cli"
+description = "The kinolift command and MCP server: probe a video, check the machine, list models, preview a frame, and run verified, resumable restoration and upscaling jobs on any Vulkan GPU or the CPU"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "AGPL-3.0-only"
+keywords = ["video", "upscaling", "restoration", "real-esrgan", "cli"]
+categories = ["command-line-utilities", "multimedia::video"]
+
+[[bin]]
+name = "kinolift"
+path = "src/main.rs"
+
+[dependencies]
+kinolift-engine = { path = "../kinolift-engine" }
+kinolift-fast = { path = "../kinolift-fast" }
+kinolift-hw = { path = "../kinolift-hw" }
+kinolift-media = { path = "../kinolift-media" }
+kinolift-ncnn = { path = "../kinolift-ncnn" }
+kinolift-proto = { path = "../kinolift-proto" }
+clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
+console = "0.16.8"
+# termination: SIGTERM and SIGHUP stop a job like Ctrl-C.
+ctrlc = { version = "3.5.4", features = ["termination"] }
+indicatif = "0.18.6"
+# The MCP server (`kinolift mcp`): the official Rust SDK, server side only.
+# Its `server` feature brings the async read/write transport and schemars
+# for the tools' JSON Schemas; the default features (chrono, macros,
+# skill digests) are not needed.
+rmcp = { version = "3.16.0", default-features = false, features = ["server"] }
+# The MCP server's runtime: one thread for the protocol; jobs and previews
+# run on threads of their own.
+tokio = { version = "1.54.2", features = ["rt", "time", "sync", "macros", "fs", "io-util"] }
+# Images in MCP tool results are base64 text.
+base64 = "0.22.1"
+serde.workspace = true
+serde_json.workspace = true
+# The MCP server's folder for full-size preview images, removed when it stops.
+tempfile = "3.27.0"
+tracing = "0.1.41"
+
+[target.'cfg(unix)'.dependencies]
+# _exit, to quit at once on a second signal without running exit handlers.
+libc = "0.2.191"
+
+[target.'cfg(windows)'.dependencies.libc]
+# The C runtime's descriptors (_open, _dup2, _close): `kinolift mcp` points
+# descriptors 0 and 1 away from the protocol's pipes, as native code
+# prints through them.
+version = "0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+# TerminateProcess, the same on Windows; SetConsoleCtrlHandler, to stop jobs
+# cleanly when the console closes; SetDefaultDllDirectories, to keep the
+# current directory out of the DLL search (already in the build through
+# ctrlc, with these features).
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_System_Threading"] }
+
+[lints]
+workspace = true

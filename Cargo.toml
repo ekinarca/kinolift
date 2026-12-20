@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+authors = ["Kinolift contributors"]
+repository = "https://github.com/ekinarca/kinolift"
+homepage = "https://github.com/ekinarca/kinolift"
+# Nothing is published to crates.io yet; the crates are built together from this repository.
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+proptest = "1.12.0"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+# Every `#[allow]` says why (`reason = "..."`), so the next reader can judge whether it still
+# holds.
+allow_attributes_without_reason = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

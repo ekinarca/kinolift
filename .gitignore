@@ -1,0 +1,49 @@
+# Cargo build output (CI and local builds may use target-* dirs)
+/target
+/target-*/
+
+# Release archives (tools/package.sh --out-dir dist)
+/dist/
+
+# Editors
+.idea/
+.vscode/
+.fleet/
+.zed/
+*.swp
+*.swo
+*~
+.#*
+\#*\#
+
+# Leftovers of merges and patches
+*.orig
+*.rej
+
+# Operating systems
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Python bytecode (tools/models/convert_srvgg.py)
+__pycache__/
+*.py[cod]
+
+# Local environment files, which may hold secrets
+.env
+.env.*
+!.env.example
+
+# Profiling and coverage
+*.profraw
+*.profdata
+
+# Agent worktrees and local tool state, including .claude/settings.local.json
+.claude/

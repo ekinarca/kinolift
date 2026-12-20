@@ -1,0 +1,5 @@
+# The patches are applied with git apply and pinned by SHA-256 in SHA256SUMS, which build.sh,
+# build.ps1 and kinolift-ncnn-sys/build.rs read: all of them must be checked out byte for byte
+# (no CRLF conversion on Windows).
+*.patch -text
+SHA256SUMS -text

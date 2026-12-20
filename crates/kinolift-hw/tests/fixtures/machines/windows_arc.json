@@ -1,0 +1,162 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "windows",
+      "name": "Windows 11 Pro",
+      "version": {
+        "major": 11,
+        "minor": 0,
+        "patch": 0
+      },
+      "build": 26100,
+      "kernel": "26100",
+      "process_arch": "x86_64",
+      "machine_arch": "x86_64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "13th Gen Intel(R) Core(TM) i5-13400",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "physical_cores": 10,
+      "logical_cores": 16,
+      "performance_cores": null,
+      "efficiency_cores": null,
+      "frequency_mhz": 2500,
+      "features": [
+        "sse4_2",
+        "avx",
+        "avx2",
+        "fma",
+        "f16c",
+        "avx_vnni"
+      ]
+    },
+    "memory": {
+      "total_bytes": 34183143424,
+      "available_bytes": 26000000000,
+      "swap_total_bytes": 8589934592,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "dxgi": [
+      {
+        "order": 0,
+        "description": "Intel(R) Arc(TM) A770 Graphics",
+        "vendor_id": 32902,
+        "device_id": 22176,
+        "subsys_id": 270565510,
+        "revision": 8,
+        "dedicated_video_memory": 16704327680,
+        "shared_system_memory": 17091571712,
+        "luid": "0x0000000000011c2d",
+        "software": false,
+        "umd_version": [
+          32,
+          0,
+          101,
+          8136
+        ],
+        "local_budget": 15800000000,
+        "local_usage": 600000000
+      },
+      {
+        "order": 1,
+        "description": "Intel(R) UHD Graphics 730",
+        "vendor_id": 32902,
+        "device_id": 18066,
+        "subsys_id": 2107118690,
+        "revision": 12,
+        "dedicated_video_memory": 134217728,
+        "shared_system_memory": 17091571712,
+        "luid": "0x000000000000c3f0",
+        "software": false,
+        "umd_version": [
+          32,
+          0,
+          101,
+          8136
+        ]
+      },
+      {
+        "order": 2,
+        "description": "Microsoft Basic Render Driver",
+        "vendor_id": 5140,
+        "device_id": 140,
+        "shared_system_memory": 17091571712,
+        "luid": "0x0000000000014a12",
+        "software": true
+      }
+    ],
+    "vulkan": [
+      {
+        "index": 0,
+        "name": "Intel(R) Arc(TM) A770 Graphics",
+        "api_version": "1.4.315",
+        "vendor_id": 32902,
+        "device_id": 22176,
+        "device_type": "discrete_gpu",
+        "driver_version_raw": 1662920,
+        "driver_version": "101.8136",
+        "driver_id": "intel_proprietary_windows",
+        "driver_name": "Intel Corporation",
+        "driver_info": "101.8136",
+        "device_uuid": null,
+        "luid": "0x0000000000011c2d",
+        "pci_bus": "0000:03:00.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 16704327680,
+        "heaps": [
+          {
+            "size_bytes": 16704327680,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          },
+          {
+            "size_bytes": 17091571712,
+            "device_local": false,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      },
+      {
+        "index": 1,
+        "name": "Intel(R) UHD Graphics 730",
+        "api_version": "1.4.315",
+        "vendor_id": 32902,
+        "device_id": 18066,
+        "device_type": "integrated_gpu",
+        "driver_version_raw": 1662920,
+        "driver_version": "101.8136",
+        "driver_id": "intel_proprietary_windows",
+        "driver_name": "Intel Corporation",
+        "driver_info": "101.8136",
+        "device_uuid": null,
+        "luid": "0x000000000000c3f0",
+        "pci_bus": null,
+        "has_compute_queue": true,
+        "device_local_bytes": 17091571712,
+        "heaps": [
+          {
+            "size_bytes": 17091571712,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      }
+    ]
+  }
+}

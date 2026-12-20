@@ -1,0 +1,9 @@
+# Everything under third_party/ is fetched or built by scripts in tools/ and is never committed:
+#   ncnn/<tag>/...        tools/ncnn/build.sh (source checkout, build trees, static installs)
+#   models/...            tools/models/fetch-dev-ncnn.sh (Real-ESRGAN ncnn dev models),
+#                         tools/models/fetch-general.sh (realesr-general-x4v3, converted from .pth)
+#   moltenvk/<ver>/...    tools/moltenvk/fetch.sh (MoltenVK runtime for macOS)
+# Keep only this file and the README.
+*
+!.gitignore
+!README.md

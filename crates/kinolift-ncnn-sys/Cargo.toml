@@ -1,0 +1,31 @@
+[package]
+name = "kinolift-ncnn-sys"
+description = "Raw FFI to a pinned, statically linked Tencent ncnn (Vulkan and CPU) plus a small C++ shim for GPU enumeration and guarded loading"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+keywords = ["ncnn", "vulkan", "ffi", "inference", "bindings"]
+categories = ["external-ffi-bindings"]
+links = "ncnn"
+build = "build.rs"
+include = ["src/**", "shim/**", "build.rs", "build/**", "README.md", "Cargo.toml"]
+
+[features]
+# Compiles test hooks into the shim that make chosen Vulkan device memory allocations or queue
+# submissions fail, or hold a device's queues (kl_test_*). For tests of the error paths only:
+# kinolift-ncnn enables it for its own tests through a dev-dependency; never enable it in a build
+# that ships.
+fault-injection = []
+
+[dependencies]
+
+[build-dependencies]
+cc = "1.15.0"
+
+[lints]
+workspace = true

@@ -1,0 +1,738 @@
+# Continuous integration.
+#
+#   fmt, clippy     formatting; lints with -D warnings on every desktop OS (type-check only, no ncnn)
+#   models          fetches the two model bundles once and hands them to the jobs that need them
+#   test            the whole workspace with real models on a real Vulkan device: Mesa lavapipe on
+#                   Linux and Windows (GitHub's runners have no GPU), MoltenVK on macOS; on Linux
+#                   x86_64 also the checks that read the patched ncnn source (kinolift-hw's drift
+#                   tests, and the Windows-only C++ compiled with MinGW-w64), and recovery from
+#                   injected GPU failures on lavapipe
+#   msrv            cargo check with the rust-version declared in Cargo.toml
+#   deny            licences, bans, sources and RustSec advisories (deny.toml)
+#   scripts         shellcheck, actionlint, zizmor, PSScriptAnalyzer, Python syntax, no tracked file
+#                   naming a person's or machine's folder, and the tests of tools/ncnn/build.sh,
+#                   tools/build-release.sh, tools/check-build-paths.py and that folder check
+#   fetch-locks     the fetch scripts' lock and clean-up, against a fake curl serving the pinned
+#                   archives (Linux: the two model scripts; macOS: those and MoltenVK's)
+#   bindings        the checked-in ncnn bindings match a fresh bindgen run
+#   package         a release archive per desktop OS, built as the release builds it (no folder of
+#                   the runner in it, checked), smoke-tested the way a user runs it
+#   windows-vs2026  on main, weekly and on demand: build.ps1 on an image whose only Visual Studio
+#                   is 2026, with its own generator and with Ninja, and kinolift-ncnn's tests
+#   canary          weekly: clippy with the newest stable Rust (allowed to fail)
+#
+# Every third-party action is pinned to a full commit SHA (the comment names its release), every
+# job runs with a read-only token, and no `${{ }}` expression is expanded inside a script.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Mondays: fresh RustSec advisories, the newest stable Rust, Homebrew's current FFmpeg.
+    - cron: "23 5 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "10"
+  RUST_BACKTRACE: "1"
+  RUSTUP_MAX_RETRIES: "10"
+  # The toolchain every job builds with; each job installs it. Pinned so that a new clippy release
+  # cannot turn main red overnight; the canary job tries the newest stable every week. Keep in
+  # step with release.yml.
+  RUSTUP_TOOLCHAIN: "1.96.0"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ENV_HINTS: "1"
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --component rustfmt --no-self-update
+      - run: cargo fmt --all --check
+
+  clippy:
+    name: clippy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2022]
+    env:
+      # Type-check only: kinolift-ncnn-sys skips its C++ shim and the ncnn link, so no ncnn
+      # install is needed here (the test and package jobs link for real).
+      KINOLIFT_NCNN_SKIP_LINK: "1"
+    steps:
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --component clippy --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: clippy
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  models:
+    name: models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The verified downloads only; the scripts re-check every hash, cached or not.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/models/downloads
+          key: models-downloads-${{ hashFiles('tools/models/**') }}
+      - name: Real-ESRGAN ncnn models
+        run: bash tools/models/fetch-dev-ncnn.sh
+      - name: realesr-general-x4v3 (converted from the PyTorch checkpoints)
+        run: bash tools/models/fetch-general.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: models
+          path: |
+            third_party/models
+            !third_party/models/downloads
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  test:
+    name: test (${{ matrix.target }})
+    needs: models
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            # The checks against the patched ncnn source run here (one entry is enough: the
+            # source is the same everywhere).
+            ncnn-source: true
+            # And the live tests of recovery from injected GPU failures (one entry is enough: the
+            # recovery code is the same everywhere).
+            fault-injection: true
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+    steps:
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test-${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: models
+          path: third_party/models
+
+      # ncnn: the installs are cached per image and target, keyed on everything they are built
+      # from: the build scripts (the ncnn and glslang pins and the CMake configuration) and
+      # tools/ncnn/patches (Kinolift's patches, pinned in tools/ncnn/patches/SHA256SUMS). The
+      # build scripts run on a cache hit too: they return at once when the install's stamp
+      # matches, and rebuild it when it does not.
+      - name: Restore ncnn
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/ncnn/*/${{ matrix.target }}
+          key: ncnn-${{ matrix.os }}-${{ matrix.target }}-${{ hashFiles('tools/ncnn/build.sh', 'tools/ncnn/build.ps1', 'tools/ncnn/patches/**') }}
+      - name: Build ncnn (or check the restored install)
+        if: runner.os != 'Windows'
+        run: bash tools/ncnn/build.sh
+      - name: Build ncnn (or check the restored install)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/ncnn/build.ps1
+      # The cache holds only the install, so the patched source is fetched when it is missing. It
+      # is what kinolift-hw's drift tests (KINOLIFT_REQUIRE_NCNN_SOURCE below) and the MinGW-w64
+      # compile check read.
+      - name: ncnn source
+        if: matrix.ncnn-source
+        run: bash tools/ncnn/build.sh --source-only
+      - name: The Windows-only C++ compiles (MinGW-w64)
+        if: matrix.ncnn-source
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends g++-mingw-w64-x86-64
+          # Exit status 77 means a requirement was missing and nothing was checked: a failure here.
+          status=0
+          bash tools/ncnn/tests/windows-compile.sh || status=$?
+          if [ "${status}" -eq 77 ]; then
+            echo "::error title=Windows compile check skipped::tools/ncnn/tests/windows-compile.sh found a requirement missing (see above), so nothing was checked"
+          fi
+          exit "${status}"
+
+      # FFmpeg: the pinned 8.1 build on Linux and Windows; on macOS what `brew install ffmpeg`
+      # gives users, so the newest FFmpeg is covered too.
+      - name: FFmpeg
+        if: runner.os == 'Linux'
+        run: bash tools/ci/fetch-ffmpeg.sh --dest "${RUNNER_TEMP}/ci" >> "${GITHUB_PATH}"
+      - name: FFmpeg
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: FFmpeg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/ci/fetch-ffmpeg.ps1 -Dest (Join-Path $env:RUNNER_TEMP 'ci') | Select-Object -Last 1 | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      # Vulkan: GitHub's Linux and Windows runners have no GPU, so Mesa's lavapipe (Vulkan on the
+      # CPU) stands in; on Linux through the system loader, on Windows loaded directly by ncnn.
+      - name: Vulkan (Mesa lavapipe)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-tools
+          vulkaninfo --summary || true
+      - name: Vulkan (Mesa lavapipe)
+        if: runner.os == 'Windows'
+        id: mesa
+        shell: pwsh
+        run: |
+          $dll = ./tools/ci/fetch-mesa.ps1 -Dest (Join-Path $env:RUNNER_TEMP 'ci') | Select-Object -Last 1
+          "driver=$dll" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Split-Path -Parent $dll | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Vulkan (MoltenVK)
+        if: runner.os == 'macOS'
+        run: bash tools/moltenvk/fetch.sh
+      # macOS runners are virtual machines with a paravirtual GPU. If MoltenVK cannot use it, the
+      # GPU tests are skipped (with a warning) instead of failing for a reason no change here causes.
+      - name: Probe the GPU
+        if: runner.os == 'macOS'
+        id: probe
+        run: |
+          driver="$(bash tools/moltenvk/fetch.sh --print-path)"
+          if KINOLIFT_VULKAN_DRIVER="${driver}" cargo run --locked -p kinolift-ncnn --example list_gpus; then
+            echo "live=1" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::warning title=No usable Vulkan device::MoltenVK found no usable Metal device on this runner; the GPU tests are skipped"
+            mv third_party/moltenvk "${RUNNER_TEMP}/moltenvk-unusable"
+            echo "live=0" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Test
+        if: runner.os != 'Windows'
+        env:
+          # Missing models or Vulkan fail the run instead of skipping tests.
+          KINOLIFT_REQUIRE_LIVE: ${{ (runner.os == 'Linux' || steps.probe.outputs.live == '1') && '1' || '0' }}
+          # Where the ncnn source was fetched, kinolift-hw's drift tests must find it.
+          KINOLIFT_REQUIRE_NCNN_SOURCE: ${{ matrix.ncnn-source && '1' || '' }}
+        run: cargo test --workspace --locked --no-fail-fast
+      # kinolift-fast's live tests again, with the fault-injection feature, which compiles in the
+      # hooks its recovery test needs (out of memory and a lost device, on a real Vulkan device).
+      # One test at a time: recovering from a lost device recreates ncnn's Vulkan instance, which
+      # the whole process shares. Only this command enables the feature; release builds
+      # (tools/build-release.sh, .ps1) never do.
+      - name: Test recovery from GPU failures (fault injection)
+        if: matrix.fault-injection
+        env:
+          KINOLIFT_REQUIRE_LIVE: "1"
+        run: cargo test --locked -p kinolift-fast --features fault-injection --test live -- --test-threads=1
+      - name: Test
+        if: runner.os == 'Windows'
+        env:
+          KINOLIFT_REQUIRE_LIVE: "1"
+          KINOLIFT_VULKAN_DRIVER: ${{ steps.mesa.outputs.driver }}
+        # default_search_then_explicit_driver needs no driver variable set; it runs next.
+        run: cargo test --workspace --locked --no-fail-fast -- --skip default_search_then_explicit_driver
+      - name: Test the driver search with no driver configured
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p kinolift-ncnn --test driver_fallback
+      - name: kinolift doctor
+        if: always()
+        continue-on-error: true
+        run: cargo run --locked -p kinolift-cli -- doctor
+
+  msrv:
+    name: MSRV
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: "1.89"
+      KINOLIFT_NCNN_SKIP_LINK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The MSRV here matches Cargo.toml
+        run: |
+          declared="$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["rust-version"])')"
+          if [ "${declared}" != "${RUSTUP_TOOLCHAIN}" ]; then
+            echo "::error title=MSRV mismatch::Cargo.toml declares rust-version ${declared}; set RUSTUP_TOOLCHAIN of the msrv job in .github/workflows/ci.yml to it"
+            exit 1
+          fi
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: msrv
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo check --workspace --all-targets --locked
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --no-self-update
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-deny@0.22.3
+          fallback: none
+      - name: Licences, bans and sources
+        run: cargo deny --locked --all-features check bans licenses sources
+      - name: Security advisories
+        # New advisories appear without any change in this repository: they are reported on pull
+        # requests and fail main and the weekly run.
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: cargo deny --locked --all-features check advisories
+
+  scripts:
+    name: scripts and workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: shellcheck@0.12.0,zizmor@1.33.1
+          fallback: none
+      - name: shellcheck
+        run: |
+          shopt -s globstar nullglob
+          scripts=(tools/**/*.sh)
+          shellcheck --version
+          shellcheck --severity=warning "${scripts[@]}"
+      - name: build.sh's decisions (stub tools, no network)
+        run: bash tools/ncnn/tests/build-sh.sh
+      - name: build-release.sh's flags (stub cargo and rustc)
+        run: bash tools/tests/build-release-sh.sh
+      - name: check-build-paths.py finds the build machine's folders
+        run: python3 -I tools/tests/test_check_build_paths.py
+      # Home folders, volumes and macOS's per-user temporary folders; made-up and shared ones are
+      # listed in tools/ci/tracked-paths-allow.txt.
+      - name: No tracked file names a person's or machine's folder
+        run: bash tools/ci/check-tracked-paths.sh
+      - name: check-tracked-paths.sh's findings (small test repositories)
+        run: bash tools/tests/check-tracked-paths-sh.sh
+      - name: actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          dir="${RUNNER_TEMP}/actionlint"
+          mkdir -p "${dir}"
+          curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 --retry 5 \
+            --output "${dir}/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${dir}/actionlint.tar.gz" | sha256sum --check --strict
+          tar -xzf "${dir}/actionlint.tar.gz" -C "${dir}" actionlint
+          "${dir}/actionlint" -version
+          "${dir}/actionlint" -color
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --format=github .
+      - name: PowerShell scripts parse and pass PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem -Path tools -Recurse -Filter *.ps1 -File) {
+            $tokens = $null; $errors = $null
+            [void] [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref] $tokens, [ref] $errors)
+            foreach ($e in $errors) {
+              Write-Host "::error file=$([IO.Path]::GetRelativePath($PWD, $file.FullName)),line=$($e.Extent.StartLineNumber)::$($e.Message)"
+              $failed = $true
+            }
+          }
+          # Errors fail the job; warnings are reported as annotations.
+          foreach ($r in Invoke-ScriptAnalyzer -Path tools -Recurse -Severity Error, Warning) {
+            $level = if ($r.Severity -eq 'Error') { 'error' } else { 'warning' }
+            Write-Host "::$level file=$([IO.Path]::GetRelativePath($PWD, $r.ScriptPath)),line=$($r.Line)::$($r.RuleName): $($r.Message)"
+            if ($r.Severity -eq 'Error') { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: Python scripts parse as Python 3.9
+        run: |
+          shopt -s globstar nullglob
+          python3 -I - tools/**/*.py <<'PY'
+          import ast, sys
+          for path in sys.argv[1:]:
+              with open(path, encoding="utf-8") as f:
+                  ast.parse(f.read(), path, feature_version=(3, 9))
+              print(f"ok: {path}")
+          PY
+
+  fetch-locks:
+    name: fetch scripts' locks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The models job's cache of the verified downloads, where this runner can read it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/models/downloads
+          key: models-downloads-${{ hashFiles('tools/models/**') }}
+      # The pinned archives the scripts check: cached, or downloaded and verified here.
+      - name: The archives
+        run: |
+          bash tools/models/fetch-dev-ncnn.sh
+          bash tools/models/fetch-general.sh
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            bash tools/moltenvk/fetch.sh
+          fi
+      # Each script, run in copies of the repository against a fake curl serving those archives:
+      # two runs never interleave, a run that could not clean up never blocks the next one, and a
+      # run that fails or is interrupted leaves nothing behind. No network.
+      - name: Locks and clean-up
+        run: bash tools/ci/test-fetch-locks.sh
+
+  bindings:
+    name: ncnn bindings are fresh
+    # ubuntu-22.04 ships libclang and, today, bindgen-cli 0.73.2, the version
+    # tools/ncnn/gen-bindings.sh pins. The image's tools move with its weekly updates, so the
+    # pinned version is installed when the image has another one.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Cached and checked as in the test job.
+      - name: Restore ncnn
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/ncnn/*/x86_64-unknown-linux-gnu
+          key: ncnn-ubuntu-22.04-x86_64-unknown-linux-gnu-${{ hashFiles('tools/ncnn/build.sh', 'tools/ncnn/build.ps1', 'tools/ncnn/patches/**') }}
+      - name: Build ncnn (or check the restored install)
+        run: bash tools/ncnn/build.sh
+      - name: Install the pinned bindgen-cli
+        run: |
+          want="$(sed -n 's/^readonly BINDGEN_VERSION="\(.*\)"$/\1/p' tools/ncnn/gen-bindings.sh)"
+          [ -n "${want}" ] || { echo "no BINDGEN_VERSION in tools/ncnn/gen-bindings.sh" >&2; exit 1; }
+          have="$(bindgen --version 2>/dev/null | awk '{print $2}' || true)"
+          if [ "${have}" = "${want}" ]; then
+            echo "bindgen ${have} is preinstalled"
+          else
+            echo "bindgen '${have:-none}' found; installing ${want}"
+            cargo install --locked bindgen-cli --version "${want}"
+          fi
+          bindgen --version
+      - name: Compare with a fresh bindgen run
+        run: bash tools/ncnn/gen-bindings.sh --check
+
+  package:
+    name: package (${{ matrix.target }})
+    needs: models
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The same images the release builds on (release.yml also builds the other targets).
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            gpu: require
+          - os: macos-15
+            target: aarch64-apple-darwin
+            gpu: try
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            gpu: try
+    env:
+      TARGET: ${{ matrix.target }}
+      GPU: ${{ matrix.gpu }}
+    steps:
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --target "${TARGET}" --no-self-update
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: models
+          path: third_party/models
+      # Cached and checked as in the test job.
+      - name: Restore ncnn
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/ncnn/*/${{ matrix.target }}
+          key: ncnn-${{ matrix.os }}-${{ matrix.target }}-${{ hashFiles('tools/ncnn/build.sh', 'tools/ncnn/build.ps1', 'tools/ncnn/patches/**') }}
+      - name: Build ncnn (or check the restored install)
+        if: runner.os != 'Windows'
+        run: bash tools/ncnn/build.sh
+      - name: Build ncnn (or check the restored install)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/ncnn/build.ps1
+      - name: MoltenVK
+        if: runner.os == 'macOS'
+        run: bash tools/moltenvk/fetch.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release-${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # As release.yml builds: the runner's folders are remapped out of the program, and packaging
+      # fails if any is left (tools/check-build-paths.py).
+      - name: Build
+        if: runner.os != 'Windows'
+        run: bash tools/build-release.sh --target "${TARGET}"
+      - name: Build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/build-release.ps1 -Target $env:TARGET
+      - name: Package
+        id: package
+        if: runner.os != 'Windows'
+        run: |
+          archive="$(bash tools/package.sh --target "${TARGET}" --out-dir "${RUNNER_TEMP}/dist" | tail -n 1)"
+          echo "archive=${archive}" >> "${GITHUB_OUTPUT}"
+      - name: Package
+        id: package-windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = ./tools/package.ps1 -Target $env:TARGET -OutDir (Join-Path $env:RUNNER_TEMP 'dist') | Select-Object -Last 1
+          "archive=$archive" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: FFmpeg and Vulkan for the smoke test
+        if: runner.os == 'Linux'
+        run: |
+          bash tools/ci/fetch-ffmpeg.sh --dest "${RUNNER_TEMP}/ci" >> "${GITHUB_PATH}"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libvulkan1 mesa-vulkan-drivers
+      - name: FFmpeg for the smoke test
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: FFmpeg and Vulkan for the smoke test
+        if: runner.os == 'Windows'
+        id: mesa
+        shell: pwsh
+        run: |
+          ./tools/ci/fetch-ffmpeg.ps1 -Dest (Join-Path $env:RUNNER_TEMP 'ci') | Select-Object -Last 1 | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $dll = ./tools/ci/fetch-mesa.ps1 -Dest (Join-Path $env:RUNNER_TEMP 'ci') | Select-Object -Last 1
+          "driver=$dll" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Split-Path -Parent $dll | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Smoke test
+        if: runner.os != 'Windows'
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: bash tools/smoke-test.sh "${ARCHIVE}" --gpu "${GPU}" --work-dir "${RUNNER_TEMP}/smoke"
+      - name: Smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          ARCHIVE: ${{ steps.package-windows.outputs.archive }}
+          VULKAN_DRIVER: ${{ steps.mesa.outputs.driver }}
+        run: ./tools/smoke-test.ps1 $env:ARCHIVE -Gpu $env:GPU -VulkanDriver $env:VULKAN_DRIVER -WorkDir (Join-Path $env:RUNNER_TEMP 'smoke')
+      - name: Keep the smoke test's logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-logs-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/smoke/*.json
+            ${{ runner.temp }}/smoke/*.ndjson
+            ${{ runner.temp }}/smoke/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kinolift-${{ matrix.target }}
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  windows-vs2026:
+    name: ncnn with Visual Studio 2026
+    # The test and package jobs build on windows-2022 (Visual Studio 2022), the image the release
+    # is built on. windows-latest has only Visual Studio 2026, which needs build.ps1's other
+    # generator (and CMake 4.2 or newer). This job builds ncnn there from scratch, with the
+    # generator build.ps1 picks and then with Ninja, and runs kinolift-ncnn's tests against the
+    # result. It must have passed once before a release is tagged (run CI by hand to get it).
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: models
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # windows-latest moves to newer images over time; this job is about Visual Studio 2026.
+      - name: The image has Visual Studio 2026 and no other
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $lines = @(& $vswhere -all -products * -property catalog_productLineVersion)
+          $paths = @(& $vswhere -all -products * -property installationPath)
+          Write-Host "Visual Studio installations: $($paths -join ', ') (product lines: $($lines -join ', '))"
+          if ($lines.Count -eq 0 -or @($lines | Where-Object { $_.Trim() -notin '18', '2026' }).Count -gt 0) {
+            Write-Host "::error title=Not a Visual Studio 2026 image::windows-latest has Visual Studio $($lines -join ', '), not 2026 alone; point this job at an image whose only Visual Studio is 2026"
+            exit 1
+          }
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: windows-vs2026
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: models
+          path: third_party/models
+
+      # No ncnn cache: building from scratch is the point.
+      - name: Build ncnn with the generator build.ps1 picks
+        shell: pwsh
+        run: |
+          ./tools/ncnn/build.ps1
+          $fingerprint = Get-Content third_party/ncnn/*/x86_64-pc-windows-msvc/kinolift-ncnn-build.txt -TotalCount 1
+          Write-Host $fingerprint
+          if ($fingerprint -notmatch 'generator=Visual Studio 18 2026$') {
+            Write-Host "::error title=Wrong generator::build.ps1 did not build with the Visual Studio 2026 generator: $fingerprint"
+            exit 1
+          }
+      - name: Build ncnn again with Ninja
+        shell: pwsh
+        run: |
+          # A build tree keeps its generator: build.ps1 must refuse to reuse this one with Ninja.
+          $refused = $false
+          try {
+            ./tools/ncnn/build.ps1 -Generator Ninja -Force
+          } catch {
+            Write-Host "$_"
+            $refused = "$_" -match "was configured with the 'Visual Studio 18 2026' generator, not 'Ninja'"
+          }
+          if (-not $refused) {
+            Write-Host "::error title=Build tree reused::build.ps1 did not refuse the Visual Studio build tree for Ninja"
+            exit 1
+          }
+          # As its message says: move the tree aside (nothing is deleted), then build with Ninja.
+          $tree = @(Get-Item third_party/ncnn/*/build/x86_64-pc-windows-msvc)
+          Move-Item -LiteralPath $tree[0].FullName -Destination (Join-Path $env:RUNNER_TEMP 'ncnn-build-visual-studio')
+          ./tools/ncnn/build.ps1 -Generator Ninja -Force
+          $fingerprint = Get-Content third_party/ncnn/*/x86_64-pc-windows-msvc/kinolift-ncnn-build.txt -TotalCount 1
+          Write-Host $fingerprint
+          if ($fingerprint -notmatch 'generator=Ninja$') {
+            Write-Host "::error title=Wrong generator::the install was not rebuilt with Ninja: $fingerprint"
+            exit 1
+          }
+
+      - name: Vulkan (Mesa lavapipe)
+        id: mesa
+        shell: pwsh
+        run: |
+          $dll = ./tools/ci/fetch-mesa.ps1 -Dest (Join-Path $env:RUNNER_TEMP 'ci') | Select-Object -Last 1
+          "driver=$dll" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Split-Path -Parent $dll | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      # As in the test job's Windows entry.
+      - name: Test kinolift-ncnn
+        env:
+          KINOLIFT_REQUIRE_LIVE: "1"
+          KINOLIFT_VULKAN_DRIVER: ${{ steps.mesa.outputs.driver }}
+        # default_search_then_explicit_driver needs no driver variable set; it runs next.
+        run: cargo test --locked -p kinolift-ncnn --no-fail-fast -- --skip default_search_then_explicit_driver
+      - name: Test the driver search with no driver configured
+        run: cargo test --locked -p kinolift-ncnn --test driver_fallback
+
+  canary:
+    name: clippy with the newest stable Rust
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # A heads-up for the next toolchain bump, not a gate.
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      KINOLIFT_NCNN_SKIP_LINK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings

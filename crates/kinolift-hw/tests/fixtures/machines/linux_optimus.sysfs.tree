@@ -1,0 +1,75 @@
+# Linux laptop (Optimus): Core i7-12700H (Alder Lake-P iGPU 0x46A6, i915) + GeForce RTX 3060 Laptop (GA106M 0x2560), NVIDIA 550.120.
+# Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.
+@dir sys/bus/pci/devices
+0000:00:00.0
+0000:00:02.0
+0000:01:00.0
+0000:01:00.1
+@dir sys/bus/pci/devices/0000:00:02.0/drm
+card1
+renderD128
+@dir sys/bus/pci/devices/0000:01:00.0/drm
+card0
+renderD129
+@dir proc/driver/nvidia/gpus
+0000:01:00.0
+@dir sys/module/nvidia
+@dir sys/module/i915
+@file sys/bus/pci/devices/0000:00:00.0/class
+0x060000
+@file sys/bus/pci/devices/0000:00:02.0/class
+0x030000
+@file sys/bus/pci/devices/0000:00:02.0/vendor
+0x8086
+@file sys/bus/pci/devices/0000:00:02.0/device
+0x46a6
+@file sys/bus/pci/devices/0000:00:02.0/subsystem_vendor
+0x1043
+@file sys/bus/pci/devices/0000:00:02.0/subsystem_device
+0x16c2
+@file sys/bus/pci/devices/0000:00:02.0/revision
+0x0c
+@file sys/bus/pci/devices/0000:00:02.0/uevent
+DRIVER=i915
+PCI_CLASS=30000
+PCI_ID=8086:46A6
+PCI_SUBSYS_ID=1043:16C2
+PCI_SLOT_NAME=0000:00:02.0
+@file sys/bus/pci/devices/0000:00:02.0/boot_vga
+1
+@file sys/bus/pci/devices/0000:01:00.0/class
+0x030200
+@file sys/bus/pci/devices/0000:01:00.0/vendor
+0x10de
+@file sys/bus/pci/devices/0000:01:00.0/device
+0x2560
+@file sys/bus/pci/devices/0000:01:00.0/subsystem_vendor
+0x1043
+@file sys/bus/pci/devices/0000:01:00.0/subsystem_device
+0x16c2
+@file sys/bus/pci/devices/0000:01:00.0/revision
+0xa1
+@file sys/bus/pci/devices/0000:01:00.0/uevent
+DRIVER=nvidia
+PCI_CLASS=30200
+PCI_ID=10DE:2560
+PCI_SUBSYS_ID=1043:16C2
+PCI_SLOT_NAME=0000:01:00.0
+@file sys/bus/pci/devices/0000:01:00.1/class
+0x040300
+@file proc/driver/nvidia/version
+NVRM version: NVIDIA UNIX x86_64 Kernel Module  550.120  Fri Sep 13 10:10:01 UTC 2024
+GCC version:  gcc version 12.2.0 (Debian 12.2.0-14)
+@file proc/driver/nvidia/gpus/0000:01:00.0/information
+Model: 		 NVIDIA GeForce RTX 3060 Laptop GPU
+IRQ:   		 142
+GPU UUID: 	 GPU-a3f1c2d4-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+Video BIOS: 	 94.06.19.00.4b
+Bus Type: 	 PCIe
+DMA Size: 	 39 bits
+DMA Mask: 	 0x7fffffffff
+Bus Location: 	 0000:01:00.0
+Device Minor: 	 0
+GPU Excluded:	 No
+@file sys/module/nvidia/version
+550.120

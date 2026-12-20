@@ -1,0 +1,65 @@
+# Linux mini desktop: Ryzen AI Max+ 395 (Strix Halo, 0x1586, gfx1151), 128 GB with 64 GB BIOS carve-out.
+# Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.
+@dir sys/bus/pci/devices
+0000:00:00.0
+0000:c5:00.0
+0000:c5:00.1
+@dir sys/bus/pci/devices/0000:c5:00.0/drm
+card1
+renderD128
+@dir sys/class/kfd/kfd/topology/nodes
+0
+1
+@dir sys/module/amdgpu
+@file sys/bus/pci/devices/0000:00:00.0/class
+0x060000
+@file sys/bus/pci/devices/0000:c5:00.0/class
+0x038000
+@file sys/bus/pci/devices/0000:c5:00.0/vendor
+0x1002
+@file sys/bus/pci/devices/0000:c5:00.0/device
+0x1586
+@file sys/bus/pci/devices/0000:c5:00.0/subsystem_vendor
+0xf111
+@file sys/bus/pci/devices/0000:c5:00.0/subsystem_device
+0x000a
+@file sys/bus/pci/devices/0000:c5:00.0/revision
+0xc1
+@file sys/bus/pci/devices/0000:c5:00.0/uevent
+DRIVER=amdgpu
+PCI_CLASS=38000
+PCI_ID=1002:1586
+PCI_SUBSYS_ID=F111:000A
+PCI_SLOT_NAME=0000:c5:00.0
+@file sys/bus/pci/devices/0000:c5:00.0/mem_info_vram_total
+68719476736
+@file sys/bus/pci/devices/0000:c5:00.0/mem_info_vram_used
+402653184
+@file sys/bus/pci/devices/0000:c5:00.0/mem_info_vis_vram_total
+68719476736
+@file sys/bus/pci/devices/0000:c5:00.0/mem_info_gtt_total
+33285996544
+@file sys/bus/pci/devices/0000:c5:00.0/mem_info_gtt_used
+20971520
+@file sys/bus/pci/devices/0000:c5:00.1/class
+0x040300
+@file sys/class/kfd/kfd/topology/nodes/0/properties
+cpu_cores_count 32
+simd_count 0
+gfx_target_version 0
+vendor_id 0
+device_id 0
+location_id 0
+domain 0
+drm_render_minor 0
+@file sys/class/kfd/kfd/topology/nodes/1/properties
+cpu_cores_count 0
+simd_count 80
+gfx_target_version 110501
+vendor_id 4098
+device_id 5510
+location_id 50432
+domain 0
+drm_render_minor 128
+@file dev/kfd
+@access dev/kfd rw

@@ -1,0 +1,59 @@
+# Linux desktop: Core Ultra 5 245K (Arrow Lake-S iGPU 0x7D67, i915) + Arc B580 (BMG-G21 0xE20B, xe).
+# Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.
+@dir sys/bus/pci/devices
+0000:00:00.0
+0000:00:02.0
+0000:03:00.0
+0000:04:00.0
+@dir sys/bus/pci/devices/0000:00:02.0/drm
+card0
+renderD128
+@dir sys/bus/pci/devices/0000:03:00.0/drm
+card1
+renderD129
+@dir sys/module/i915
+@dir sys/module/xe
+@file sys/bus/pci/devices/0000:00:00.0/class
+0x060000
+@file sys/bus/pci/devices/0000:00:02.0/class
+0x030000
+@file sys/bus/pci/devices/0000:00:02.0/vendor
+0x8086
+@file sys/bus/pci/devices/0000:00:02.0/device
+0x7d67
+@file sys/bus/pci/devices/0000:00:02.0/subsystem_vendor
+0x1043
+@file sys/bus/pci/devices/0000:00:02.0/subsystem_device
+0x8882
+@file sys/bus/pci/devices/0000:00:02.0/revision
+0x06
+@file sys/bus/pci/devices/0000:00:02.0/uevent
+DRIVER=i915
+PCI_CLASS=30000
+PCI_ID=8086:7D67
+PCI_SUBSYS_ID=1043:8882
+PCI_SLOT_NAME=0000:00:02.0
+@file sys/bus/pci/devices/0000:00:02.0/boot_vga
+0
+@file sys/bus/pci/devices/0000:03:00.0/class
+0x030000
+@file sys/bus/pci/devices/0000:03:00.0/vendor
+0x8086
+@file sys/bus/pci/devices/0000:03:00.0/device
+0xe20b
+@file sys/bus/pci/devices/0000:03:00.0/subsystem_vendor
+0x8086
+@file sys/bus/pci/devices/0000:03:00.0/subsystem_device
+0x1100
+@file sys/bus/pci/devices/0000:03:00.0/revision
+0x00
+@file sys/bus/pci/devices/0000:03:00.0/uevent
+DRIVER=xe
+PCI_CLASS=30000
+PCI_ID=8086:E20B
+PCI_SUBSYS_ID=8086:1100
+PCI_SLOT_NAME=0000:03:00.0
+@file sys/bus/pci/devices/0000:03:00.0/boot_vga
+1
+@file sys/bus/pci/devices/0000:04:00.0/class
+0x040300

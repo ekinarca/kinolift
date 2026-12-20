@@ -1,0 +1,22 @@
+[package]
+name = "kinolift-proto"
+description = "Event, finding and report types of Kinolift jobs, and the NDJSON protocol that kinolift run --json streams"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+keywords = ["kinolift", "ndjson", "protocol", "events", "video"]
+categories = ["multimedia::video"]
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

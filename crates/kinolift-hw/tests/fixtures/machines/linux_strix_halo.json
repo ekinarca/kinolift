@@ -1,0 +1,87 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "linux",
+      "name": "Ubuntu 25.10",
+      "version": {
+        "major": 25,
+        "minor": 10,
+        "patch": 0
+      },
+      "build": null,
+      "kernel": "6.17.0-6-generic",
+      "process_arch": "x86_64",
+      "machine_arch": "x86_64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+      "vendor": "AuthenticAMD",
+      "arch": "x86_64",
+      "physical_cores": 16,
+      "logical_cores": 32,
+      "performance_cores": null,
+      "efficiency_cores": null,
+      "frequency_mhz": 3000,
+      "features": [
+        "sse4_2",
+        "avx",
+        "avx2",
+        "fma",
+        "f16c",
+        "avx512f",
+        "avx512bw",
+        "avx512vl",
+        "avx512vnni",
+        "avx512bf16"
+      ]
+    },
+    "memory": {
+      "total_bytes": 66571993088,
+      "available_bytes": 60000000000,
+      "swap_total_bytes": 8589934592,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "vulkan": [
+      {
+        "index": 0,
+        "name": "Radeon 8060S Graphics (RADV GFX1151)",
+        "api_version": "1.4.318",
+        "vendor_id": 4098,
+        "device_id": 5510,
+        "device_type": "integrated_gpu",
+        "driver_version_raw": 104865796,
+        "driver_version": "25.2.4",
+        "driver_id": "mesa_radv",
+        "driver_name": "radv",
+        "driver_info": "Mesa 25.2.4",
+        "device_uuid": null,
+        "luid": null,
+        "pci_bus": "0000:c5:00.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 68719476736,
+        "heaps": [
+          {
+            "size_bytes": 68719476736,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          },
+          {
+            "size_bytes": 33285996544,
+            "device_local": false,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      }
+    ]
+  }
+}

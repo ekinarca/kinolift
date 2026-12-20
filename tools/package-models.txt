@@ -1,0 +1,9 @@
+# Model bundles every release archive ships, one directory name of third_party/models/ per line.
+# tools/package.sh and tools/package.ps1 copy each bundle's models (*.param, *.bin), Kinolift
+# sidecars (*.json) and notices (NOTICE*, LICENSE*) into models/<bundle>/ of the archive, after
+# checking every sidecar's SHA-256 pins against the files.
+#
+# realesrgan-ncnn-vulkan-20220424: tools/models/fetch-dev-ncnn.sh (anime and general x4plus models)
+# realesr-general-x4v3:            tools/models/fetch-general.sh (fast model for real footage)
+realesrgan-ncnn-vulkan-20220424
+realesr-general-x4v3

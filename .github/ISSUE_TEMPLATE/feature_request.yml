@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an improvement, a new model, or support for more hardware or formats.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How should Kinolift behave? Commands, options or output you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: material
+    attributes:
+      label: Your footage and hardware
+      description: |
+        What you restore (anime, film scans, VHS or DV home video, archive broadcast, ...), its formats,
+        and the GPU you run Kinolift on.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other tools or workarounds you use for this today.

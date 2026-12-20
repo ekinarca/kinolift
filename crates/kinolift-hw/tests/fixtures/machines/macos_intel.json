@@ -1,0 +1,80 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "macos",
+      "name": "macOS 15.7",
+      "version": {
+        "major": 15,
+        "minor": 7,
+        "patch": 0
+      },
+      "build": null,
+      "kernel": "24.6.0",
+      "process_arch": "x86_64",
+      "machine_arch": "x86_64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "physical_cores": 8,
+      "logical_cores": 16,
+      "performance_cores": null,
+      "efficiency_cores": null,
+      "frequency_mhz": 2300,
+      "features": [
+        "sse4_2",
+        "avx",
+        "avx2",
+        "fma",
+        "f16c"
+      ]
+    },
+    "memory": {
+      "total_bytes": 17179869184,
+      "available_bytes": 6000000000,
+      "swap_total_bytes": 2147483648,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "metal": [
+      {
+        "name": "AMD Radeon Pro 5500M",
+        "registry_id": 4294969120,
+        "unified_memory": false,
+        "recommended_working_set": 4278190080,
+        "low_power": false,
+        "removable": false,
+        "headless": false,
+        "apple_family": null,
+        "mac2": true,
+        "metal3": true,
+        "metal4": false,
+        "architecture": null,
+        "gpu_cores": null,
+        "pci_vendor_id": 4098,
+        "pci_device_id": 29504
+      },
+      {
+        "name": "Intel(R) UHD Graphics 630",
+        "registry_id": 4294969012,
+        "unified_memory": true,
+        "recommended_working_set": 1610612736,
+        "low_power": true,
+        "removable": false,
+        "headless": false,
+        "apple_family": null,
+        "mac2": true,
+        "metal3": true,
+        "metal4": false,
+        "architecture": null,
+        "gpu_cores": null,
+        "pci_vendor_id": 32902,
+        "pci_device_id": 16027
+      }
+    ]
+  }
+}

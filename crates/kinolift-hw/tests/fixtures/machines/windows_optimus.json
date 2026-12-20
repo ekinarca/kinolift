@@ -1,0 +1,191 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "windows",
+      "name": "Windows 11 Pro",
+      "version": {
+        "major": 11,
+        "minor": 0,
+        "patch": 0
+      },
+      "build": 26100,
+      "kernel": "26100",
+      "process_arch": "x86_64",
+      "machine_arch": "x86_64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "12th Gen Intel(R) Core(TM) i7-12700H",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "physical_cores": 14,
+      "logical_cores": 20,
+      "performance_cores": null,
+      "efficiency_cores": null,
+      "frequency_mhz": 2300,
+      "features": [
+        "sse4_2",
+        "avx",
+        "avx2",
+        "fma",
+        "f16c",
+        "avx_vnni"
+      ]
+    },
+    "memory": {
+      "total_bytes": 16915718144,
+      "available_bytes": 9800000000,
+      "swap_total_bytes": 8589934592,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "dxgi": [
+      {
+        "order": 0,
+        "description": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "vendor_id": 4318,
+        "device_id": 9568,
+        "subsys_id": 381816899,
+        "revision": 161,
+        "dedicated_video_memory": 6287261696,
+        "dedicated_system_memory": 0,
+        "shared_system_memory": 8457859072,
+        "luid": "0x0000000000013b4f",
+        "software": false,
+        "umd_version": [
+          32,
+          0,
+          15,
+          8157
+        ],
+        "local_budget": 5878000000,
+        "local_usage": 251000000,
+        "non_local_budget": 7700000000,
+        "non_local_usage": 0
+      },
+      {
+        "order": 1,
+        "description": "Intel(R) Iris(R) Xe Graphics",
+        "vendor_id": 32902,
+        "device_id": 18086,
+        "subsys_id": 381816899,
+        "revision": 12,
+        "dedicated_video_memory": 134217728,
+        "dedicated_system_memory": 0,
+        "shared_system_memory": 8457859072,
+        "luid": "0x000000000000e8c1",
+        "software": false,
+        "umd_version": [
+          32,
+          0,
+          101,
+          6130
+        ],
+        "local_budget": 7900000000,
+        "local_usage": 420000000
+      },
+      {
+        "order": 2,
+        "description": "Microsoft Basic Render Driver",
+        "vendor_id": 5140,
+        "device_id": 140,
+        "subsys_id": 0,
+        "revision": 0,
+        "dedicated_video_memory": 0,
+        "dedicated_system_memory": 0,
+        "shared_system_memory": 8457859072,
+        "luid": "0x0000000000014a12",
+        "software": true
+      }
+    ],
+    "nvml": {
+      "driver_version": "581.57",
+      "cuda_driver_version": 13000,
+      "devices": [
+        {
+          "index": 0,
+          "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+          "uuid": "a3f1c2d4-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+          "bus_id": "0000:01:00.0",
+          "pci_device_id": 627052766,
+          "pci_subsystem_id": 381816899,
+          "cc_major": 8,
+          "cc_minor": 6,
+          "memory_total": 6442450944,
+          "memory_free": 6165626880,
+          "memory_used": 276824064
+        }
+      ]
+    },
+    "vulkan": [
+      {
+        "index": 0,
+        "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "api_version": "1.4.312",
+        "vendor_id": 4318,
+        "device_id": 9568,
+        "device_type": "discrete_gpu",
+        "driver_version_raw": 2437824512,
+        "driver_version": "581.57",
+        "driver_id": "nvidia_proprietary",
+        "driver_name": "NVIDIA",
+        "driver_info": "581.57",
+        "device_uuid": "a3f1c2d4-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+        "luid": "0x0000000000013b4f",
+        "pci_bus": "0000:01:00.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 6287261696,
+        "heaps": [
+          {
+            "size_bytes": 6287261696,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          },
+          {
+            "size_bytes": 8457859072,
+            "device_local": false,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      },
+      {
+        "index": 1,
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "api_version": "1.4.304",
+        "vendor_id": 32902,
+        "device_id": 18086,
+        "device_type": "integrated_gpu",
+        "driver_version_raw": 1660914,
+        "driver_version": "101.6130",
+        "driver_id": "intel_proprietary_windows",
+        "driver_name": "Intel Corporation",
+        "driver_info": "101.6130",
+        "device_uuid": null,
+        "luid": "0x000000000000e8c1",
+        "pci_bus": null,
+        "has_compute_queue": true,
+        "device_local_bytes": 8457859072,
+        "heaps": [
+          {
+            "size_bytes": 8457859072,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      }
+    ]
+  }
+}

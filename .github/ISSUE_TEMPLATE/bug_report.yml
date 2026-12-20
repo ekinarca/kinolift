@@ -1,0 +1,107 @@
+name: Bug report
+description: Kinolift failed, crashed, or produced a wrong or damaged video.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. Please check the [open issues](https://github.com/ekinarca/kinolift/issues) first.
+        **Security problems** go to a [private security advisory](https://github.com/ekinarca/kinolift/security/advisories/new), not here.
+        Please remove anything you would rather not share (file names, paths) from what you paste.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a picture problem, a screenshot or a short clip of the input and the output helps most.
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: The command you ran
+      description: The complete `kinolift` command line.
+      placeholder: kinolift run input.mp4 -o output.mkv
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Kinolift's output
+      description: |
+        Everything Kinolift printed. Better still, run the same command with `--json` and paste the NDJSON events,
+        or at least the last one (`failed` or `done`).
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `kinolift doctor --json --redact`
+      description: |
+        Run `kinolift doctor --json --redact` on the same machine and paste the whole output. It lists the OS, CPU,
+        memory, GPUs and their Vulkan drivers, the FFmpeg build and its encoders, and the models Kinolift finds.
+        `--redact` leaves out hardware identifiers (such as GPU UUIDs), writes your home folder as `~`, shortens every
+        path to its last name, and identifies each model by the hashes of its files, so the report names no user,
+        folder, drive or server.
+      render: json
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Kinolift version
+      description: The output of `kinolift --version`, and whether you use a release archive or a build from source (which commit).
+      placeholder: kinolift 0.1.0, release archive
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS, Apple silicon
+        - macOS, Intel
+        - Linux, x86_64
+        - Linux, arm64
+        - Windows, x64
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      placeholder: macOS 15.5 / Ubuntu 24.04 / Windows 11 24H2
+    validations:
+      required: true
+
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver version
+      placeholder: Apple M2 Pro / NVIDIA RTX 4070, driver 580.95 / AMD RX 7800 XT, Mesa 25.2 / none (CPU only)
+    validations:
+      required: true
+
+  - type: textarea
+    id: input
+    attributes:
+      label: The input video
+      description: |
+        `kinolift probe --json <file>` describes it (container, codec, resolution, frame rate, colour, HDR, duration).
+        Attach a short sample if you can share one.
+      render: json
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Did it work with an earlier version, another model, `--device cpu`, or another output codec?
