@@ -37,7 +37,7 @@ rmcp = { version = "3.16.0", default-features = false, features = ["server"] }
 # run on threads of their own.
 tokio = { version = "1.54.2", features = ["rt", "time", "sync", "macros", "fs", "io-util"] }
 # Images in MCP tool results are base64 text.
-base64 = "0.22.1"
+base64 = "0.23.1"
 serde.workspace = true
 serde_json.workspace = true
 # The MCP server's folder for full-size preview images, removed when it stops.
