@@ -1,0 +1,362 @@
+Kinolift patch 2/4 for ncnn 20261020 (7e36d25cb153092ba87a60530455c7376fedf452)
+vulkan: report failed GPU allocations instead of computing on dummy buffers
+
+Most of ncnn's Vulkan paths drop a failed allocation on the floor:
+  - VkTransfer::record_upload and VkCompute::record_upload return without a word when the
+    destination or staging VkMat comes back empty, so a weight is never uploaded;
+  - VulkanDevice::convert_packing returns void;
+  - VkCompute::record_pipeline binds the device's dummy buffer in place of an empty binding;
+  - VulkanDevice's constructor records its dummy buffer and images without checking that they
+    were allocated, so a failed allocation while a device is created crashed the process (a
+    null dereference in VkCompute::barrier_readwrite).
+Net::load_model and Extractor::extract then return 0, and the network computes garbage: with
+injected vkAllocateMemory failures, a model "loaded" without one weight block (output PSNR
+20 dB against the reference) and a tile came back black. The only trace was a log line.
+
+Every Vulkan allocation goes through a VkAllocator helper (create_buffer, allocate_memory,
+allocate_dedicated_memory, allocate_import_host_memory, create_image, create_imageview), so the
+allocator now counts the calls that fail (VkAllocator::alloc_failure_count). Net::load_model
+compares the weight allocators' counts before and after the upload, Extractor::extract compares
+the blob, workspace and staging allocators' counts before and after the forward pass, and both
+fail with -100 (the code ncnn already uses for allocation failures) when a count grew.
+Extractor::extract also fails with -100 when the host-side download buffer could not be
+allocated. A failed host-memory weight allocation that VkWeightAllocator recovers from by
+falling back to device memory is not counted.
+
+Blob allocators are taken from the device's pool for the lifetime of one extractor
+(VulkanDevice::acquire_blob_allocator), so a count can only move because of that extractor's
+own work.
+
+VulkanDevicePrivate::create_dummy_buffer_image fails with -100 when a dummy cannot be
+allocated. The constructor already treats a failure there as fatal: the device is not valid,
+and a Net asked to use it falls back to the CPU as for any other unusable device.
+
+NetPrivate::forward_layer fails with -100 as soon as the upload of a layer's input (or the
+download for a CPU layer) comes back without a result. VkCompute::record_upload returns without
+creating its destination when the staging buffer cannot be allocated, and a layer then ran on a
+blob without dimensions: Padding_vulkan and Convolution_vulkan divide by its elempack of 0,
+which crashed the process with SIGFPE on x86 (arm64 divides to 0 without a trap). Likewise
+VkCompute::record_download now returns without a result when its staging buffer cannot be
+allocated, where it dereferenced the missing buffer.
+
+diff --git a/src/allocator.cpp b/src/allocator.cpp
+index d488d11..b05b157 100644
+--- a/src/allocator.cpp
++++ b/src/allocator.cpp
+@@ -356,6 +356,7 @@ VkAllocator::VkAllocator(const VulkanDevice* _vkdev)
+     mappable = false;
+     coherent = false;
+     cached = false;
++    alloc_failures = 0;
+ }
+ 
+ VkAllocator::~VkAllocator()
+@@ -367,6 +368,11 @@ void VkAllocator::clear()
+ {
+ }
+ 
++int VkAllocator::alloc_failure_count() const
++{
++    return NCNN_XADD(const_cast<int*>(&alloc_failures), 0);
++}
++
+ static inline size_t round_up(size_t n, size_t multiple)
+ {
+     return (n + multiple - 1) / multiple * multiple;
+@@ -438,6 +444,7 @@ VkBuffer VkAllocator::create_buffer(size_t size, VkBufferUsageFlags usage)
+     if (ret != VK_SUCCESS)
+     {
+         NCNN_LOGE("vkCreateBuffer failed %d", ret);
++        NCNN_XADD(&alloc_failures, 1);
+         return 0;
+     }
+ 
+@@ -457,6 +464,7 @@ VkDeviceMemory VkAllocator::allocate_memory(size_t size, uint32_t memory_type_in
+     if (ret != VK_SUCCESS)
+     {
+         NCNN_LOGE("vkAllocateMemory failed %d", ret);
++        NCNN_XADD(&alloc_failures, 1);
+         return 0;
+     }
+ 
+@@ -483,6 +491,7 @@ VkDeviceMemory VkAllocator::allocate_dedicated_memory(size_t size, uint32_t memo
+     if (ret != VK_SUCCESS)
+     {
+         NCNN_LOGE("vkAllocateMemory failed %d", ret);
++        NCNN_XADD(&alloc_failures, 1);
+         return 0;
+     }
+ 
+@@ -509,6 +518,7 @@ VkDeviceMemory VkAllocator::allocate_import_host_memory(size_t size, uint32_t me
+     if (ret != VK_SUCCESS)
+     {
+         NCNN_LOGE("vkAllocateMemory failed %d", ret);
++        NCNN_XADD(&alloc_failures, 1);
+         return 0;
+     }
+ 
+@@ -541,6 +551,7 @@ VkImage VkAllocator::create_image(int width, int height, int depth, VkFormat for
+     if (ret != VK_SUCCESS)
+     {
+         NCNN_LOGE("vkCreateImage failed %d %d %d %d %d %d %d", ret, width, height, depth, format, tiling, usage);
++        NCNN_XADD(&alloc_failures, 1);
+         return 0;
+     }
+ 
+@@ -571,6 +582,7 @@ VkImageView VkAllocator::create_imageview(VkImage image, VkFormat format)
+     if (ret != VK_SUCCESS)
+     {
+         NCNN_LOGE("vkCreateImageView failed %d", ret);
++        NCNN_XADD(&alloc_failures, 1);
+         return 0;
+     }
+ 
+@@ -1491,6 +1503,7 @@ VkBufferMemory* VkWeightAllocator::fastMalloc(size_t size)
+ 
+     if (d->prefer_host_memory)
+     {
++        const int alloc_failures_before_host_memory = alloc_failure_count();
+ #if !defined(_WIN32)
+         if (vkdev->info.support_VK_EXT_external_memory_host())
+         {
+@@ -1505,6 +1518,7 @@ VkBufferMemory* VkWeightAllocator::fastMalloc(size_t size)
+                 if (ret != VK_SUCCESS)
+                 {
+                     NCNN_LOGE("vkGetMemoryHostPointerPropertiesEXT failed %d", ret);
++                    NCNN_XADD(&alloc_failures, 1);
+                     ncnn::fastFree(host_ptr);
+                     vkDestroyBuffer(vkdev->vkdevice(), block->buffer, 0);
+                     delete block;
+@@ -1565,6 +1579,9 @@ VkBufferMemory* VkWeightAllocator::fastMalloc(size_t size)
+             NCNN_LOGE("weight allocator fallback to device memory");
+             buffer_memory_type_index = (uint32_t)-1;
+             image_memory_type_index = (uint32_t)-1;
++
++            // the device memory attempt below counts its own failure
++            NCNN_XADD(&alloc_failures, alloc_failures_before_host_memory - alloc_failure_count());
+         }
+     }
+     if (!d->prefer_host_memory)
+@@ -1868,6 +1885,7 @@ VkImageMemory* VkWeightAllocator::fastMalloc(int w, int h, int c, size_t elemsiz
+ 
+     if (d->prefer_host_memory)
+     {
++        const int alloc_failures_before_host_memory = alloc_failure_count();
+ #if !defined(_WIN32)
+         if (vkdev->info.support_VK_EXT_external_memory_host())
+         {
+@@ -1882,6 +1900,7 @@ VkImageMemory* VkWeightAllocator::fastMalloc(int w, int h, int c, size_t elemsiz
+                 if (ret != VK_SUCCESS)
+                 {
+                     NCNN_LOGE("vkGetMemoryHostPointerPropertiesEXT failed %d", ret);
++                    NCNN_XADD(&alloc_failures, 1);
+                     ncnn::fastFree(host_ptr);
+                     vkDestroyImage(vkdev->vkdevice(), ptr->image, 0);
+                     delete ptr;
+@@ -1943,6 +1962,9 @@ VkImageMemory* VkWeightAllocator::fastMalloc(int w, int h, int c, size_t elemsiz
+             NCNN_LOGE("weight allocator fallback to device memory");
+             buffer_memory_type_index = (uint32_t)-1;
+             image_memory_type_index = (uint32_t)-1;
++
++            // the device memory attempt below counts its own failure
++            NCNN_XADD(&alloc_failures, alloc_failures_before_host_memory - alloc_failure_count());
+         }
+     }
+     if (!d->prefer_host_memory)
+diff --git a/src/allocator.h b/src/allocator.h
+index b2cb06b..1f0bcf9 100644
+--- a/src/allocator.h
++++ b/src/allocator.h
+@@ -13,6 +13,10 @@
+ 
+ #include <stdlib.h>
+ 
++// Kinolift patch 0002: VkAllocator::alloc_failure_count(), checked by Net::load_model and
++// Extractor::extract so that a failed GPU allocation is an error (-100), not wrong output
++#define KINOLIFT_NCNN_PATCH_0002 1
++
+ #if NCNN_PLATFORM_API
+ #if __ANDROID_API__ >= 26
+ #include <android/hardware_buffer.h>
+@@ -291,7 +295,17 @@ public:
+     // ~30x slower than cached, so downloads must not memcpy out of it.
+     bool cached;
+ 
++    // number of vkCreateBuffer, vkAllocateMemory, vkCreateImage and vkCreateImageView calls
++    // made through this allocator that failed (a failure the allocator recovered from by
++    // retrying elsewhere is not counted). Most callers only see the resulting empty VkMat, and
++    // some go on with it, so Net::load_model and Extractor::extract compare this count before
++    // and after their work and fail with -100 when it grew.
++    int alloc_failure_count() const;
++
+ protected:
++    // the counter behind alloc_failure_count(), updated with NCNN_XADD
++    int alloc_failures;
++
+     VkBuffer create_buffer(size_t size, VkBufferUsageFlags usage);
+     VkDeviceMemory allocate_memory(size_t size, uint32_t memory_type_index);
+     VkDeviceMemory allocate_dedicated_memory(size_t size, uint32_t memory_type_index, VkImage image, VkBuffer buffer);
+diff --git a/src/command.cpp b/src/command.cpp
+index dc6e916..e878429 100644
+--- a/src/command.cpp
++++ b/src/command.cpp
+@@ -483,6 +483,10 @@ void VkCompute::record_download(const VkMat& src, Mat& dst, const Option& opt)
+ 
+     VkMat dst_staging;
+     vkdev->convert_packing(src, dst_staging, dst_elempack, cast_type_to, *this, opt_staging);
++    // Kinolift patch 0002: a staging buffer that could not be allocated has no memory to wait
++    // for; return without a result, as when the host buffer cannot be allocated
++    if (dst_staging.empty())
++        return;
+ 
+     // barrier device any @ compute to host-read @ compute
+     if (dst_staging.data->access_flags & VK_ACCESS_HOST_WRITE_BIT || dst_staging.data->stage_flags != VK_PIPELINE_STAGE_HOST_BIT)
+diff --git a/src/gpu.cpp b/src/gpu.cpp
+index 7d8ce33..e3764ec 100644
+--- a/src/gpu.cpp
++++ b/src/gpu.cpp
+@@ -3815,15 +3815,26 @@ int VulkanDevicePrivate::create_dummy_buffer_image()
+ {
+     dummy_allocator = new VkDummyAllocator(vkdev);
+ 
++    // recording a dummy whose allocation failed dereferences it; fail instead
+     dummy_buffer.create(1, 4u, dummy_allocator);
++    if (dummy_buffer.empty())
++        return -100;
+     if (vkdev->info.support_image_storage())
+     {
+         dummy_image.create(1, 4u, dummy_allocator);
++        if (dummy_image.empty())
++            return -100;
+ #if __APPLE__
+         if (vkdev->info.type() == 0)
++        {
+             dummy_image_readonly.create(1, 4u, dummy_allocator);
++            if (dummy_image_readonly.empty())
++                return -100;
++        }
+ #else
+         dummy_image_readonly.create(1, 4u, dummy_allocator);
++        if (dummy_image_readonly.empty())
++            return -100;
+ #endif
+     }
+ 
+diff --git a/src/net.cpp b/src/net.cpp
+index 57935a3..747dcc4 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -210,6 +210,19 @@ int NetPrivate::forward_layer(int layer_index, std::vector<Mat>& blob_mats, cons
+ }
+ 
+ #if NCNN_VULKAN
++// Kinolift patch 0002: allocation failures seen so far by up to three distinct allocators
++static int vkallocator_failures(const VkAllocator* a, const VkAllocator* b, const VkAllocator* c)
++{
++    int failures = 0;
++    if (a)
++        failures += a->alloc_failure_count();
++    if (b && b != a)
++        failures += b->alloc_failure_count();
++    if (c && c != a && c != b)
++        failures += c->alloc_failure_count();
++    return failures;
++}
++
+ int NetPrivate::forward_layer(int layer_index, std::vector<Mat>& blob_mats, std::vector<VkMat>& blob_mats_gpu, VkCompute& cmd, const Option& opt) const
+ {
+     if (layer_index < 0 || layer_index >= (int)layers.size() || !layers[layer_index])
+@@ -246,6 +259,16 @@ int NetPrivate::forward_layer(int layer_index, std::vector<Mat>& blob_mats, std:
+                 // host to buffer
+                 cmd.record_upload(blob_mats[bottom_blob_index], blob_mats_gpu[bottom_blob_index], opt);
+ 
++                // Kinolift patch 0002: an upload whose staging buffer cannot be allocated leaves
++                // the blob without dimensions, and a layer that divides by its elempack would
++                // crash on it (SIGFPE on x86); one whose destination cannot be allocated leaves
++                // it without data
++                if (blob_mats_gpu[bottom_blob_index].empty())
++                {
++                    NCNN_LOGE("forward_layer %d failed: the upload of its input could not be allocated", layer_index);
++                    return -100;
++                }
++
+                 if (opt.lightmode)
+                 {
+                     // delete after taken in light mode
+@@ -263,6 +286,13 @@ int NetPrivate::forward_layer(int layer_index, std::vector<Mat>& blob_mats, std:
+                 // buffer to host
+                 cmd.record_download(blob_mats_gpu[bottom_blob_index], blob_mats[bottom_blob_index], opt_download);
+ 
++                // Kinolift patch 0002: the same for a download whose buffers cannot be allocated
++                if (blob_mats[bottom_blob_index].empty())
++                {
++                    NCNN_LOGE("forward_layer %d failed: the download of its input could not be allocated", layer_index);
++                    return -100;
++                }
++
+                 if (opt.lightmode)
+                 {
+                     // delete after taken in light mode
+@@ -2377,6 +2407,10 @@ int Net::load_model(const DataReader& dr)
+         opt_upload.workspace_vkallocator = d->weight_vkallocator;
+         opt_upload.staging_vkallocator = d->weight_staging_vkallocator;
+     }
++
++    // Kinolift patch 0002: a weight upload whose allocation fails is skipped silently (see
++    // VkTransfer::record_upload), so compare the allocators' failure counts afterwards
++    const int alloc_failures_before = vkallocator_failures(opt_upload.blob_vkallocator, opt_upload.workspace_vkallocator, opt_upload.staging_vkallocator);
+ #endif // NCNN_VULKAN
+ 
+     ModelBinFromDataReader mb(dr);
+@@ -2475,6 +2509,12 @@ int Net::load_model(const DataReader& dr)
+         ret = cmd_upload->submit_and_wait();
+     }
+ 
++    if (ret == 0 && opt.use_vulkan_compute && cmd_upload && vkallocator_failures(opt_upload.blob_vkallocator, opt_upload.workspace_vkallocator, opt_upload.staging_vkallocator) != alloc_failures_before)
++    {
++        NCNN_LOGE("load_model failed: gpu memory allocation failed");
++        ret = -100;
++    }
++
+     if (cmd_upload)
+     {
+         delete cmd_upload;
+@@ -3291,6 +3331,10 @@ int Extractor::extract(int blob_index, Mat& feat, int type)
+                 d->opt.staging_vkallocator = d->local_staging_vkallocator;
+             }
+ 
++            // Kinolift patch 0002: a layer whose blob cannot be allocated may still run, bound to
++            // the device's dummy buffer, so compare the allocators' failure counts afterwards
++            const int alloc_failures_before = vkallocator_failures(d->opt.blob_vkallocator, d->opt.workspace_vkallocator, d->opt.staging_vkallocator);
++
+             ncnn::VkCompute cmd(d->net->vulkan_device());
+ #if NCNN_BENCHMARK
+             cmd.create_query_pool(d->net->layers().size() * 2);
+@@ -3305,6 +3349,14 @@ int Extractor::extract(int blob_index, Mat& feat, int type)
+ 
+                 ret = cmd.submit_and_wait();
+ 
++                // Kinolift patch 0002: record_download returns without a result when its host
++                // buffer cannot be allocated
++                if (ret == 0 && !feat_gpu.empty() && d->blob_mats[blob_index].empty())
++                {
++                    NCNN_LOGE("extract failed: download buffer allocation failed");
++                    ret = -100;
++                }
++
+ #if NCNN_BENCHMARK
+                 std::vector<uint64_t> results(d->net->layers().size() * 2);
+                 cmd.get_query_pool_results(0, d->net->layers().size() * 2, results);
+@@ -3320,6 +3372,12 @@ int Extractor::extract(int blob_index, Mat& feat, int type)
+                 }
+ #endif // NCNN_BENCHMARK
+             }
++
++            if (ret == 0 && vkallocator_failures(d->opt.blob_vkallocator, d->opt.workspace_vkallocator, d->opt.staging_vkallocator) != alloc_failures_before)
++            {
++                NCNN_LOGE("extract failed: gpu memory allocation failed");
++                ret = -100;
++            }
+         }
+         else
+         {

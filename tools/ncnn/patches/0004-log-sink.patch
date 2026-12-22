@@ -1,0 +1,138 @@
+Kinolift patch 4/4 for ncnn 20261020 (7e36d25cb153092ba87a60530455c7376fedf452)
+platform: route NCNN_LOGE through a replaceable sink; the device table is information
+
+With NCNN_STDIO, NCNN_LOGE printed straight to stderr, so an application could neither keep
+ncnn's messages out of its own terminal output nor collect them for a report. Creating the GPU
+instance printed a four-line table per Vulkan device on every run.
+
+NCNN_LOGE and the new NCNN_LOGI now call ncnn::log_message(level, format, ...), which formats
+the message (up to 1023 bytes) and hands it to the sink installed with ncnn::set_log_sink. With
+no sink installed, errors (level 0) go to stderr as before and information (level 1) is
+dropped. The device table in create_gpu_instance is information. The Android logcat path and
+NCNN_STDIO=OFF are unchanged.
+
+diff --git a/src/gpu.cpp b/src/gpu.cpp
+index e3764ec..abb6511 100644
+--- a/src/gpu.cpp
++++ b/src/gpu.cpp
+@@ -3309,17 +3309,17 @@ int create_gpu_instance(const char* driver_path)
+         gpu_info.d->evaluate_rough_score();
+         gpu_info.d->resolve_prefer_shader_local_memory();
+ 
+-        NCNN_LOGE("[%u %s]  queueC=%u[%u]  queueT=%u[%u]  prefer-slm=%d  rebar=%d  r-score=%u", i, gpu_info.device_name(),
++        NCNN_LOGI("[%u %s]  queueC=%u[%u]  queueT=%u[%u]  prefer-slm=%d  rebar=%d  r-score=%u", i, gpu_info.device_name(),
+                   gpu_info.compute_queue_family_index(), gpu_info.compute_queue_count(),
+                   gpu_info.transfer_queue_family_index(), gpu_info.transfer_queue_count(),
+                   gpu_info.prefer_shader_local_memory(), gpu_info.resizable_bar_enabled(), gpu_info.rough_score());
+ 
+-        NCNN_LOGE("[%u %s]  fp16-p/s/u/a=%d/%d/%d/%d  int8-p/s/u/a=%d/%d/%d/%d  bf16-p/s=%d/%d", i, gpu_info.device_name(),
++        NCNN_LOGI("[%u %s]  fp16-p/s/u/a=%d/%d/%d/%d  int8-p/s/u/a=%d/%d/%d/%d  bf16-p/s=%d/%d", i, gpu_info.device_name(),
+                   gpu_info.support_fp16_packed(), gpu_info.support_fp16_storage(), gpu_info.support_fp16_uniform(), gpu_info.support_fp16_arithmetic(),
+                   gpu_info.support_int8_packed(), gpu_info.support_int8_storage(), gpu_info.support_int8_uniform(), gpu_info.support_int8_arithmetic(),
+                   gpu_info.support_bf16_packed(), gpu_info.support_bf16_storage());
+ 
+-        NCNN_LOGE("[%u %s]  subgroup=%u(%u~%u)  ops=%d/%d/%d/%d/%d/%d/%d/%d/%d/%d", i, gpu_info.device_name(),
++        NCNN_LOGI("[%u %s]  subgroup=%u(%u~%u)  ops=%d/%d/%d/%d/%d/%d/%d/%d/%d/%d", i, gpu_info.device_name(),
+                   gpu_info.subgroup_size(), gpu_info.min_subgroup_size(), gpu_info.max_subgroup_size(),
+                   (gpu_info.support_subgroup_ops() & VK_SUBGROUP_FEATURE_BASIC_BIT) != 0,
+                   (gpu_info.support_subgroup_ops() & VK_SUBGROUP_FEATURE_VOTE_BIT) != 0,
+@@ -3568,7 +3568,7 @@ int create_gpu_instance(const char* driver_path)
+                 fp4_matrix_info_str = "0";
+         }
+ 
+-        NCNN_LOGE("[%u %s]  fp16-cm=%s  int8-cm=%s  bf16-cm=%s  fp8-cm=%s  fp6-cm=%s  fp4-cm=%s", i, gpu_info.device_name(),
++        NCNN_LOGI("[%u %s]  fp16-cm=%s  int8-cm=%s  bf16-cm=%s  fp8-cm=%s  fp6-cm=%s  fp4-cm=%s", i, gpu_info.device_name(),
+                   fp16_matrix_info_str.c_str(), int8_matrix_info_str.c_str(), bf16_matrix_info_str.c_str(), fp8_matrix_info_str.c_str(), fp6_matrix_info_str.c_str(), fp4_matrix_info_str.c_str());
+ 
+         gpu_info_index++;
+diff --git a/src/option.cpp b/src/option.cpp
+index 876d396..99f5b53 100644
+--- a/src/option.cpp
++++ b/src/option.cpp
+@@ -5,8 +5,48 @@
+ 
+ #include "cpu.h"
+ 
++#if KINOLIFT_NCNN_PATCH_0004
++#include <stdarg.h>
++#include <stdio.h>
++#if !NCNN_SIMPLESTL
++#include <atomic>
++#endif
++#endif
++
+ namespace ncnn {
+ 
++#if KINOLIFT_NCNN_PATCH_0004
++#if NCNN_SIMPLESTL
++static log_sink_t g_log_sink = 0;
++#else
++static std::atomic<log_sink_t> g_log_sink(0);
++#endif
++
++void set_log_sink(log_sink_t sink)
++{
++    g_log_sink = sink;
++}
++
++void log_message(int level, const char* format, ...)
++{
++    char message[1024];
++    va_list args;
++    va_start(args, format);
++    vsnprintf(message, sizeof(message), format, args);
++    va_end(args);
++
++    log_sink_t sink = g_log_sink;
++    if (sink)
++    {
++        sink(level, message);
++    }
++    else if (level == 0)
++    {
++        fprintf(stderr, "%s\n", message);
++    }
++}
++#endif // KINOLIFT_NCNN_PATCH_0004
++
+ Option::Option()
+ {
+     lightmode = true;
+diff --git a/src/platform.h.in b/src/platform.h.in
+index ea266c8..cfd5664 100644
+--- a/src/platform.h.in
++++ b/src/platform.h.in
+@@ -471,13 +471,31 @@ static inline void swap_endianness_32(void* x)
+ #define NCNN_LOGE(...) do { \
+     fprintf(stderr, ##__VA_ARGS__); fprintf(stderr, "\n"); \
+     __android_log_print(ANDROID_LOG_WARN, "ncnn", ##__VA_ARGS__); } while(0)
++#define NCNN_LOGI(...) NCNN_LOGE(__VA_ARGS__)
+ #else // NCNN_PLATFORM_API && __ANDROID_API__ >= 8
+ #include <stdio.h>
+-#define NCNN_LOGE(...) do { \
+-    fprintf(stderr, ##__VA_ARGS__); fprintf(stderr, "\n"); } while(0)
++// Kinolift patch 0004: every message goes through ncnn::log_message, which hands it to the sink
++// installed with ncnn::set_log_sink. Without a sink, errors (NCNN_LOGE) are printed to stderr
++// and information (NCNN_LOGI, such as the Vulkan device table) is dropped
++#define KINOLIFT_NCNN_PATCH_0004 1
++#ifdef __cplusplus
++namespace ncnn {
++// level: 0 = error or warning (NCNN_LOGE), 1 = information (NCNN_LOGI)
++typedef void (*log_sink_t)(int level, const char* message);
++NCNN_EXPORT void set_log_sink(log_sink_t sink);
++#if defined(__GNUC__) || defined(__clang__)
++NCNN_EXPORT void log_message(int level, const char* format, ...) __attribute__((format(printf, 2, 3)));
++#else
++NCNN_EXPORT void log_message(int level, const char* format, ...);
++#endif
++} // namespace ncnn
++#endif // __cplusplus
++#define NCNN_LOGE(...) ::ncnn::log_message(0, __VA_ARGS__)
++#define NCNN_LOGI(...) ::ncnn::log_message(1, __VA_ARGS__)
+ #endif // NCNN_PLATFORM_API && __ANDROID_API__ >= 8
+ #else
+ #define NCNN_LOGE(...)
++#define NCNN_LOGI(...)
+ #endif
+ 
+ 

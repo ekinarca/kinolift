@@ -1,0 +1,116 @@
+# Linux desktop: Ryzen 7 7800X3D (Raphael iGPU 0x164E, gfx1036) + Radeon RX 7900 XTX (Navi 31, 0x744C, gfx1100).
+# RADV and AMDVLK both installed. Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.
+@dir sys/bus/pci/devices
+0000:00:00.0
+0000:03:00.0
+0000:03:00.1
+0000:0f:00.0
+0000:0f:00.1
+@dir sys/bus/pci/devices/0000:03:00.0/drm
+card1
+renderD128
+@dir sys/bus/pci/devices/0000:0f:00.0/drm
+card2
+renderD129
+@dir sys/class/kfd/kfd/topology/nodes
+0
+1
+2
+@dir sys/module/amdgpu
+@file sys/bus/pci/devices/0000:00:00.0/class
+0x060000
+@file sys/bus/pci/devices/0000:03:00.0/class
+0x030000
+@file sys/bus/pci/devices/0000:03:00.0/vendor
+0x1002
+@file sys/bus/pci/devices/0000:03:00.0/device
+0x744c
+@file sys/bus/pci/devices/0000:03:00.0/subsystem_vendor
+0x1da2
+@file sys/bus/pci/devices/0000:03:00.0/subsystem_device
+0x471e
+@file sys/bus/pci/devices/0000:03:00.0/revision
+0xc8
+@file sys/bus/pci/devices/0000:03:00.0/uevent
+DRIVER=amdgpu
+PCI_CLASS=30000
+PCI_ID=1002:744C
+PCI_SUBSYS_ID=1DA2:471E
+PCI_SLOT_NAME=0000:03:00.0
+@file sys/bus/pci/devices/0000:03:00.0/boot_vga
+1
+@file sys/bus/pci/devices/0000:03:00.0/mem_info_vram_total
+25753026560
+@file sys/bus/pci/devices/0000:03:00.0/mem_info_vram_used
+1310720000
+@file sys/bus/pci/devices/0000:03:00.0/mem_info_vis_vram_total
+25753026560
+@file sys/bus/pci/devices/0000:03:00.0/mem_info_vis_vram_used
+1310720000
+@file sys/bus/pci/devices/0000:03:00.0/mem_info_gtt_total
+16437772288
+@file sys/bus/pci/devices/0000:03:00.0/mem_info_gtt_used
+52428800
+@file sys/bus/pci/devices/0000:03:00.1/class
+0x040300
+@file sys/bus/pci/devices/0000:0f:00.0/class
+0x030000
+@file sys/bus/pci/devices/0000:0f:00.0/vendor
+0x1002
+@file sys/bus/pci/devices/0000:0f:00.0/device
+0x164e
+@file sys/bus/pci/devices/0000:0f:00.0/subsystem_vendor
+0x1043
+@file sys/bus/pci/devices/0000:0f:00.0/subsystem_device
+0x8877
+@file sys/bus/pci/devices/0000:0f:00.0/revision
+0xc1
+@file sys/bus/pci/devices/0000:0f:00.0/uevent
+DRIVER=amdgpu
+PCI_CLASS=30000
+PCI_ID=1002:164E
+PCI_SUBSYS_ID=1043:8877
+PCI_SLOT_NAME=0000:0f:00.0
+@file sys/bus/pci/devices/0000:0f:00.0/boot_vga
+0
+@file sys/bus/pci/devices/0000:0f:00.0/mem_info_vram_total
+536870912
+@file sys/bus/pci/devices/0000:0f:00.0/mem_info_vram_used
+31457280
+@file sys/bus/pci/devices/0000:0f:00.0/mem_info_vis_vram_total
+536870912
+@file sys/bus/pci/devices/0000:0f:00.0/mem_info_gtt_total
+16437772288
+@file sys/bus/pci/devices/0000:0f:00.0/mem_info_gtt_used
+10485760
+@file sys/bus/pci/devices/0000:0f:00.1/class
+0x040300
+@file sys/class/kfd/kfd/topology/nodes/0/properties
+cpu_cores_count 16
+simd_count 0
+gfx_target_version 0
+vendor_id 0
+device_id 0
+location_id 0
+domain 0
+drm_render_minor 0
+@file sys/class/kfd/kfd/topology/nodes/1/properties
+cpu_cores_count 0
+simd_count 192
+gfx_target_version 110000
+vendor_id 4098
+device_id 29772
+location_id 768
+domain 0
+drm_render_minor 128
+@file sys/class/kfd/kfd/topology/nodes/2/properties
+cpu_cores_count 0
+simd_count 4
+gfx_target_version 100306
+vendor_id 4098
+device_id 5710
+location_id 3840
+domain 0
+drm_render_minor 129
+@file dev/kfd
+@access dev/kfd rw

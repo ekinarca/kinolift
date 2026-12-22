@@ -1,0 +1,4 @@
+cdba457ea8b9c110ae007c15e231c33c003acbea48640c7f065f4343521356f2  0001-vulkan-pending-dispatch-threshold.patch
+616a551e6770551b7483d483becd0449339c15292a1642ec66c33c0627f0a61b  0002-vulkan-report-allocation-failures.patch
+3cd92c561b633dcac42750475440ec956e61bdb269580e8471ce1eaf60e1d970  0003-simplevk-strict-driver-loading.patch
+94b32be8e5cd2dbd88e79f6342c7c9b1405ee1a7ce992bc33925398692d2ce17  0004-log-sink.patch

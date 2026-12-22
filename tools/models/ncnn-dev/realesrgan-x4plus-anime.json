@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "realesrgan-x4plus-anime",
+  "param": "realesrgan-x4plus-anime.param",
+  "bin": "realesrgan-x4plus-anime.bin",
+  "param_sha256": "2b8fb6e0ae4d2d85704ca08c119a2f5ea40add4f2ecd512eb7f4cd44b6127ed4",
+  "bin_sha256": "fe01c269cfd10cdef8e018ab66ebe750cf79c7af4d1f9c16c737e1295229bacc",
+  "scale": 4,
+  "input_blob": "data",
+  "output_blob": "output",
+  "channel_order": "rgb",
+  "input_range": "unit",
+  "output_range": "unit",
+  "align": 1,
+  "pad": 10,
+  "context": 48,
+  "license": "BSD-3-Clause",
+  "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip",
+  "notes": "RRDBNet (6 blocks) x4 for anime illustrations. Context 48: measured; tiled fp16 output stops improving against whole-frame output beyond it."
+}

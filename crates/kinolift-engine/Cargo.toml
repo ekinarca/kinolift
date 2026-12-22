@@ -1,0 +1,41 @@
+[package]
+name = "kinolift-engine"
+description = "Kinolift's job runner: checks the paths, probes and analyses the source, chooses an encoder, renders through a frame processor and verifies the output against the source"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+keywords = ["video", "restoration", "ffmpeg", "pipeline", "verification"]
+categories = ["multimedia::video"]
+
+[dependencies]
+kinolift-media = { path = "../kinolift-media" }
+kinolift-proto = { path = "../kinolift-proto" }
+serde.workspace = true
+# The record of a resumable job (`job.json`) and its stored analysis.
+serde_json.workspace = true
+# Fingerprints of the source and of a job's settings; already used by
+# kinolift-ncnn for model hashes.
+sha2 = "0.11.3"
+thiserror.workspace = true
+tempfile = "3.27.0"
+tracing = "0.1.41"
+
+[target.'cfg(unix)'.dependencies]
+# O_NOFOLLOW for the output lock file and the job folder's files, the
+# owner of the job folder, and the free space on the output's drive; std
+# has none of them.
+libc = "0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+# The free space on the output's drive (GetDiskFreeSpaceExW) and the
+# identity of a file (GetFileInformationByHandle); the version and features
+# the workspace already builds for the CLI.
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[lints]
+workspace = true

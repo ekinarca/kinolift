@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "realesr-animevideov3-x2",
+  "param": "realesr-animevideov3-x2.param",
+  "bin": "realesr-animevideov3-x2.bin",
+  "param_sha256": "b88ff4f00ebf019a7fdac17fdd45a7fd3665d37509efc5baf2e4da2e24420a04",
+  "bin_sha256": "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d",
+  "scale": 2,
+  "input_blob": "data",
+  "output_blob": "output",
+  "channel_order": "rgb",
+  "input_range": "unit",
+  "output_range": "unit",
+  "align": 1,
+  "pad": 10,
+  "context": 18,
+  "license": "BSD-3-Clause",
+  "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip",
+  "notes": "SRVGGNetCompact x4 body followed by a bicubic 0.5x Interp, so the net is fully convolutional at any size. Input/output blob names read from the .param (Input 'data', last Interp top 'output'). Pad 10 is the reflect prepadding used by Real-ESRGAN-ncnn-vulkan (src/main.cpp, prepadding = 10). Context 18: 18 stacked 3x3 convolutions (receptive radius 18); tiled fp32 output matches whole-frame output."
+}

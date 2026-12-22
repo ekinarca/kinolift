@@ -1,0 +1,113 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "linux",
+      "name": "Ubuntu 25.10",
+      "version": {
+        "major": 25,
+        "minor": 10,
+        "patch": 0
+      },
+      "build": null,
+      "kernel": "6.17.0-6-generic",
+      "process_arch": "x86_64",
+      "machine_arch": "x86_64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "Intel(R) Core(TM) Ultra 5 245K",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "physical_cores": 14,
+      "logical_cores": 14,
+      "performance_cores": 6,
+      "efficiency_cores": 8,
+      "frequency_mhz": 4200,
+      "features": [
+        "sse4_2",
+        "avx",
+        "avx2",
+        "fma",
+        "f16c",
+        "avx_vnni"
+      ]
+    },
+    "memory": {
+      "total_bytes": 33354543104,
+      "available_bytes": 29000000000,
+      "swap_total_bytes": 8589934592,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "vulkan": [
+      {
+        "index": 0,
+        "name": "Intel(R) Graphics (ARL)",
+        "api_version": "1.4.318",
+        "vendor_id": 32902,
+        "device_id": 32103,
+        "device_type": "integrated_gpu",
+        "driver_version_raw": 104865796,
+        "driver_version": "25.2.4",
+        "driver_id": "intel_open_source_mesa",
+        "driver_name": "Intel open-source Mesa driver",
+        "driver_info": "Mesa 25.2.4",
+        "device_uuid": null,
+        "luid": null,
+        "pci_bus": "0000:00:02.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 31064178688,
+        "heaps": [
+          {
+            "size_bytes": 31064178688,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      },
+      {
+        "index": 1,
+        "name": "Intel(R) Arc(tm) B580 Graphics (BMG G21)",
+        "api_version": "1.4.318",
+        "vendor_id": 32902,
+        "device_id": 57867,
+        "device_type": "discrete_gpu",
+        "driver_version_raw": 104865796,
+        "driver_version": "25.2.4",
+        "driver_id": "intel_open_source_mesa",
+        "driver_name": "Intel open-source Mesa driver",
+        "driver_info": "Mesa 25.2.4",
+        "device_uuid": null,
+        "luid": null,
+        "pci_bus": "0000:03:00.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 12809404416,
+        "heaps": [
+          {
+            "size_bytes": 12809404416,
+            "device_local": true,
+            "budget_bytes": 11800000000,
+            "usage_bytes": 200000000
+          },
+          {
+            "size_bytes": 31064178688,
+            "device_local": false,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      }
+    ]
+  }
+}

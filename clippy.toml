@@ -1,0 +1,8 @@
+# Product and format names that are not code, so doc comments need no
+# backticks around them. ".." keeps clippy's default list.
+doc-valid-idents = [
+    "FFmpeg", "ProRes", "VideoToolbox", "MoltenVK", "DaVinci", "QuickTime",
+    "SeedVR2", "FlashVSR", "RealCUGAN", "ESRGAN", "Real-ESRGAN", "DirectML",
+    "OpenVINO", "YCgCo", "ICtCp", "oneAPI", "ROCm", "CUDA", "TensorRT", "PyTorch", "HandBrake",
+    "..",
+]

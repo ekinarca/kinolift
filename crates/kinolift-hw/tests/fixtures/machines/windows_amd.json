@@ -1,0 +1,172 @@
+{
+  "_source": "Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.",
+  "host": {
+    "os": {
+      "family": "windows",
+      "name": "Windows 11 Pro",
+      "version": {
+        "major": 11,
+        "minor": 0,
+        "patch": 0
+      },
+      "build": 26100,
+      "kernel": "26100",
+      "process_arch": "x86_64",
+      "machine_arch": "x86_64",
+      "translated": false
+    },
+    "cpu": {
+      "brand": "AMD Ryzen 9 9950X 16-Core Processor",
+      "vendor": "AuthenticAMD",
+      "arch": "x86_64",
+      "physical_cores": 16,
+      "logical_cores": 32,
+      "performance_cores": null,
+      "efficiency_cores": null,
+      "frequency_mhz": 4300,
+      "features": [
+        "sse4_2",
+        "avx",
+        "avx2",
+        "fma",
+        "f16c",
+        "avx512f",
+        "avx512bw",
+        "avx512vl",
+        "avx512vnni",
+        "avx512bf16"
+      ]
+    },
+    "memory": {
+      "total_bytes": 34289655808,
+      "available_bytes": 27000000000,
+      "swap_total_bytes": 8589934592,
+      "cgroup_limit_bytes": null
+    }
+  },
+  "observations": {
+    "dxgi": [
+      {
+        "order": 0,
+        "description": "AMD Radeon RX 9070 XT",
+        "vendor_id": 4098,
+        "device_id": 30032,
+        "subsys_id": 607591842,
+        "revision": 192,
+        "dedicated_video_memory": 17095983104,
+        "shared_system_memory": 17144827904,
+        "luid": "0x000000000001a2b3",
+        "software": false,
+        "umd_version": [
+          32,
+          0,
+          21013,
+          1000
+        ],
+        "local_budget": 16200000000,
+        "local_usage": 900000000
+      },
+      {
+        "order": 1,
+        "description": "AMD Radeon(TM) Graphics",
+        "vendor_id": 4098,
+        "device_id": 5056,
+        "subsys_id": 2289504323,
+        "revision": 193,
+        "dedicated_video_memory": 536870912,
+        "shared_system_memory": 17144827904,
+        "luid": "0x000000000000d1e5",
+        "software": false,
+        "umd_version": [
+          32,
+          0,
+          21013,
+          1000
+        ]
+      },
+      {
+        "order": 2,
+        "description": "Microsoft Basic Render Driver",
+        "vendor_id": 5140,
+        "device_id": 140,
+        "shared_system_memory": 17144827904,
+        "luid": "0x0000000000014a12",
+        "software": true
+      }
+    ],
+    "vulkan": [
+      {
+        "index": 0,
+        "name": "AMD Radeon RX 9070 XT",
+        "api_version": "1.4.308",
+        "vendor_id": 4098,
+        "device_id": 30032,
+        "device_type": "discrete_gpu",
+        "driver_version_raw": 8388949,
+        "driver_version": "2.0.341",
+        "driver_id": "amd_proprietary",
+        "driver_name": "AMD proprietary driver",
+        "driver_info": "25.10.2 (AMD proprietary shader compiler)",
+        "device_uuid": null,
+        "luid": "0x000000000001a2b3",
+        "pci_bus": "0000:03:00.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 17095983104,
+        "heaps": [
+          {
+            "size_bytes": 17095983104,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          },
+          {
+            "size_bytes": 17144827904,
+            "device_local": false,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      },
+      {
+        "index": 1,
+        "name": "AMD Radeon(TM) Graphics",
+        "api_version": "1.4.308",
+        "vendor_id": 4098,
+        "device_id": 5056,
+        "device_type": "integrated_gpu",
+        "driver_version_raw": 8388949,
+        "driver_version": "2.0.341",
+        "driver_id": "amd_proprietary",
+        "driver_name": "AMD proprietary driver",
+        "driver_info": "25.10.2 (AMD proprietary shader compiler)",
+        "device_uuid": null,
+        "luid": "0x000000000000d1e5",
+        "pci_bus": "0000:0e:00.0",
+        "has_compute_queue": true,
+        "device_local_bytes": 536870912,
+        "heaps": [
+          {
+            "size_bytes": 536870912,
+            "device_local": true,
+            "budget_bytes": null,
+            "usage_bytes": null
+          },
+          {
+            "size_bytes": 17144827904,
+            "device_local": false,
+            "budget_bytes": null,
+            "usage_bytes": null
+          }
+        ],
+        "memory_budget": true,
+        "portability_subset": false,
+        "shader_float16": true,
+        "shader_int8": true
+      }
+    ]
+  }
+}

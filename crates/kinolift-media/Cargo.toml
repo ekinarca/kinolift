@@ -1,0 +1,43 @@
+[package]
+name = "kinolift-media"
+description = "FFmpeg process orchestration for Kinolift: probing, analysis, lossless RGB frames over NUT, colour-correct encoding, segments and muxing, and verification of the output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+keywords = ["ffmpeg", "video", "nut", "transcoding", "verification"]
+categories = ["multimedia::video", "multimedia::encoding"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+# Moving a finished output into place without replacing a file that
+# appeared there: tempfile wraps each platform's exclusive rename
+# (renameat2, renameatx_np, MoveFileExW) in safe code. Tests use its
+# temporary folders too.
+tempfile = "3.27.0"
+thiserror.workspace = true
+tracing = "0.1.41"
+
+# Stopping a child with everything it started (a launcher's FFmpeg): its
+# process group on Unix, through rustix's safe kill (already in the build,
+# under tempfile)...
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.6", features = ["process"] }
+
+# ...and a job object on Windows (windows-sys is already in the build).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
+[dev-dependencies]
+# A test catches the terminal's Ctrl-C the way the CLI does, without unsafe
+# code (the CLI's dependency, already in the build).
+ctrlc = "3.5.4"
+proptest.workspace = true
+
+[lints]
+workspace = true

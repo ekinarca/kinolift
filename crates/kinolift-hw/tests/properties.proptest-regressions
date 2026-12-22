@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 7e13faff15c69eb11b60f1dfbcf3153e4057dd1ff3dccb03a1d7f45074912ab2 # shrinks to obs = Observations { sysfs: Some(SysfsSnapshot { pci: [], kfd_nodes: [], kfd_present: false, kfd_accessible: None, nvidia_driver_version: None, nvidia_gpus: [], modules: [] }), dxgi: [], nvml: Some(NvmlSnapshot { driver_version: Some("580.95.05"), cuda_driver_version: Some(13000), devices: [NvmlDevice { index: 0, name: "nvml", uuid: Some("00000000-0000-0000-0000-000000000001"), bus_id: None, pci_device_id: 646189278, pci_subsystem_id: 0, cc_major: None, cc_minor: None, memory_total: Some(8589934592), memory_free: None, memory_used: None }, NvmlDevice { index: 0, name: "nvml", uuid: Some("00000000-0000-0000-0000-000000000001"), bus_id: None, pci_device_id: 646189278, pci_subsystem_id: 0, cc_major: None, cc_minor: None, memory_total: Some(8589934592), memory_free: None, memory_used: None }] }), nvidia_smi: [], vulkan: [], metal: [], sources: [], warnings: [] }, os = OsInfo { family: Linux, name: "os", version: None, build: None, kernel: None, process_arch: X86_64, machine_arch: X86_64, translated: false }

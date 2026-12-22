@@ -1,0 +1,59 @@
+# Linux desktop: Core i9-13900KF (no iGPU) + GeForce RTX 4090 (AD102, 0x2684), NVIDIA 580.95.05 open module.
+# Reconstructed from public specifications and the documented formats of each API (not a raw capture); values chosen to match what the real hardware reports.
+@dir sys/bus/pci/devices
+0000:00:00.0
+0000:00:01.0
+0000:01:00.0
+0000:01:00.1
+@dir sys/bus/pci/devices/0000:01:00.0/drm
+card1
+renderD128
+@dir proc/driver/nvidia/gpus
+0000:01:00.0
+@dir sys/module/nvidia
+@dir sys/module/nvidia_drm
+@file sys/bus/pci/devices/0000:00:00.0/class
+0x060000
+@file sys/bus/pci/devices/0000:00:01.0/class
+0x060400
+@file sys/bus/pci/devices/0000:01:00.0/class
+0x030000
+@file sys/bus/pci/devices/0000:01:00.0/vendor
+0x10de
+@file sys/bus/pci/devices/0000:01:00.0/device
+0x2684
+@file sys/bus/pci/devices/0000:01:00.0/subsystem_vendor
+0x10de
+@file sys/bus/pci/devices/0000:01:00.0/subsystem_device
+0x167c
+@file sys/bus/pci/devices/0000:01:00.0/revision
+0xa1
+@file sys/bus/pci/devices/0000:01:00.0/uevent
+DRIVER=nvidia
+PCI_CLASS=30000
+PCI_ID=10DE:2684
+PCI_SUBSYS_ID=10DE:167C
+PCI_SLOT_NAME=0000:01:00.0
+@file sys/bus/pci/devices/0000:01:00.0/boot_vga
+1
+@file sys/bus/pci/devices/0000:01:00.1/class
+0x040300
+@file sys/bus/pci/devices/0000:01:00.1/vendor
+0x10de
+@file proc/driver/nvidia/version
+NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  580.95.05  Release Build  (dvs-builder@U16-I3-B13-4-1)  Thu Sep 18 20:41:01 UTC 2025
+GCC version:  gcc version 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04)
+@file proc/driver/nvidia/gpus/0000:01:00.0/information
+Model: 		 NVIDIA GeForce RTX 4090
+IRQ:   		 186
+GPU UUID: 	 GPU-6f2a9c1e-4b7d-8e30-a1f2-3c4d5e6f7a8b
+Video BIOS: 	 95.02.18.80.5f
+Bus Type: 	 PCIe
+DMA Size: 	 47 bits
+DMA Mask: 	 0x7fffffffffff
+Bus Location: 	 0000:01:00.0
+Device Minor: 	 0
+GPU Firmware: 	 580.95.05
+GPU Excluded:	 No
+@file sys/module/nvidia/version
+580.95.05

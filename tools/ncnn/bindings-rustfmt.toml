@@ -1,0 +1,3 @@
+# rustfmt's configuration for the generated ncnn bindings (tools/ncnn/gen-bindings.sh passes it
+# to bindgen). Empty on purpose: rustfmt's defaults, whatever rustfmt.toml the folder the script
+# runs in or the user's own configuration holds.

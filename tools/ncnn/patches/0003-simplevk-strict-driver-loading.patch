@@ -1,0 +1,189 @@
+Kinolift patch 3/4 for ncnn 20261020 (7e36d25cb153092ba87a60530455c7376fedf452)
+simplevk: load only the driver the caller names; UTF-8 paths on Windows; no bare names on Apple
+
+  - load_vulkan_driver(driver_path): when the caller names a driver and it cannot be loaded,
+    fail. Before, ncnn went on to the system loader and well-known drivers, so an application
+    that shipped its own driver (MoltenVK in a macOS bundle, a software rasterizer) silently ran
+    on whatever else was installed, or on nothing it could name. The VK_ICD_FILENAMES,
+    VK_DRIVER_FILES and NCNN_VULKAN_DRIVER search for driver_path == 0 is unchanged.
+  - load_vulkan_linux(path) no longer retries libvulkan.so.1 when a named library fails; the
+    retry stays for the system loader search, and the log names the library that failed.
+  - Windows: driver paths are UTF-8 and are loaded with LoadLibraryW. LoadLibraryA read them in
+    the process's ANSI code page, so a path under C:\Users\<non-ASCII name>\ never loaded.
+  - Apple: dyld looks for a bare library name in the current directory, so a libvulkan.dylib
+    planted next to a video ran inside the process. The system loader is now looked for at
+    /usr/local/lib/libvulkan.1.dylib and /opt/homebrew/lib/libvulkan.1.dylib, the well-known
+    drivers (MoltenVK, KosmicKrisp) at the same two prefixes, and libmomoten.dylib is not tried.
+
+diff --git a/src/gpu.h b/src/gpu.h
+index 497212f..204dcd6 100644
+--- a/src/gpu.h
++++ b/src/gpu.h
+@@ -14,10 +14,18 @@ namespace ncnn {
+ 
+ // instance
+ 
++// Kinolift patch 0003: a driver_path given to create_gpu_instance is the only driver tried, and
++// driver paths are UTF-8 on Windows too
++#define KINOLIFT_NCNN_PATCH_0003 1
++
+ // Create VkInstance and initialize some objects that need to be calculated by GPU
+ // Creates a VkInstance object, Checks the extended attributes supported by the Vulkan instance concerned,
+ // Initializes, and creates Vulkan validation layers (if ENABLE_VALIDATION_LAYER is enabled),
+ // Iterates over all supported physical devices, etc.
++// driver_path: the Vulkan loader or driver library to use (UTF-8). When it cannot be loaded,
++// create_gpu_instance fails; it does not fall back to another library. With 0, the library named
++// by VK_ICD_FILENAMES, VK_DRIVER_FILES or NCNN_VULKAN_DRIVER is tried first, then the system
++// loader and well-known driver libraries.
+ NCNN_EXPORT int create_gpu_instance(const char* driver_path = 0);
+ 
+ // Get global VkInstance variable
+diff --git a/src/simplevk.cpp b/src/simplevk.cpp
+index 3b651d2..01f0e14 100644
+--- a/src/simplevk.cpp
++++ b/src/simplevk.cpp
+@@ -235,10 +235,21 @@ static int load_vulkan_windows(const char* driver_path)
+ {
+     const char* libpath = driver_path ? driver_path : "vulkan-1.dll";
+ 
+-    HMODULE libvulkan = LoadLibraryA(libpath);
++    // Kinolift patch 0003: driver paths are UTF-8. LoadLibraryA would read them in the ANSI code
++    // page of the process and mangle every non-ASCII character, so load through UTF-16 instead
++    HMODULE libvulkan = 0;
++    const int wlibpath_len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, libpath, -1, 0, 0);
++    if (wlibpath_len > 0)
++    {
++        std::vector<wchar_t> wlibpath(wlibpath_len);
++        if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, libpath, -1, &wlibpath[0], wlibpath_len) == wlibpath_len)
++        {
++            libvulkan = LoadLibraryW(&wlibpath[0]);
++        }
++    }
+     if (!libvulkan)
+     {
+-        NCNN_LOGE("LoadLibraryA %s failed %d", libpath, GetLastError());
++        NCNN_LOGE("LoadLibraryW %s failed %lu", libpath, (unsigned long)GetLastError());
+         return -1;
+     }
+ 
+@@ -284,23 +295,40 @@ static int load_vulkan_windows(const char* driver_path)
+ static int load_vulkan_linux(const char* driver_path)
+ {
+ #if __APPLE__
+-    const char* libpath = driver_path ? driver_path : "libvulkan.dylib";
++    if (!driver_path)
++    {
++        // Kinolift patch 0003: dyld looks for a bare library name in the current directory, so
++        // the system loader is only looked for where the Vulkan SDK and Homebrew install it
++        const char* system_loader_path[] = {
++            "/usr/local/lib/libvulkan.1.dylib",
++            "/opt/homebrew/lib/libvulkan.1.dylib"
++        };
++        const int system_loader_path_count = sizeof(system_loader_path) / sizeof(const char*);
++        for (int i = 0; i < system_loader_path_count; i++)
++        {
++            if (access(system_loader_path[i], F_OK) == 0 && load_vulkan_linux(system_loader_path[i]) == 0)
++                return 0;
++        }
++        return -1;
++    }
++
++    const char* libpath = driver_path;
+ #else
+     const char* libpath = driver_path ? driver_path : "libvulkan.so";
+ #endif
+ 
+     void* libvulkan = dlopen(libpath, RTLD_LOCAL | RTLD_NOW);
+-    if (!libvulkan)
++#if !__APPLE__
++    if (!libvulkan && !driver_path)
+     {
+-#if __APPLE__
+-        libvulkan = dlopen("libvulkan.1.dylib", RTLD_LOCAL | RTLD_NOW);
+-#else
++        // Kinolift patch 0003: only the system loader search falls back to the versioned name;
++        // a named driver that fails to load is reported as such
+         libvulkan = dlopen("libvulkan.so.1", RTLD_LOCAL | RTLD_NOW);
+-#endif
+     }
++#endif
+     if (!libvulkan)
+     {
+-        NCNN_LOGE("dlopen failed %s", dlerror());
++        NCNN_LOGE("dlopen %s failed %s", libpath, dlerror());
+         return -1;
+     }
+ 
+@@ -476,6 +504,12 @@ int load_vulkan_driver(const char* driver_path)
+ #else
+     int ret = 0;
+ 
++    // Kinolift patch 0003: a driver the caller names is the only one tried. When it cannot be
++    // loaded, the caller learns that, instead of silently getting whatever else is installed
++    if (driver_path != 0 && driver_path[0] == '\0')
++        driver_path = 0;
++    const bool driver_path_from_caller = driver_path != 0;
++
+     std::string driver_path_from_icd_env;
+     std::string driver_path_from_ncnn_env;
+     if (driver_path == 0)
+@@ -508,6 +542,10 @@ int load_vulkan_driver(const char* driver_path)
+     }
+ #endif // __ANDROID__
+ #endif // _WIN32
++    if (driver_path_from_caller)
++    {
++        return ret;
++    }
+     if (driver_path != 0 && ret != 0)
+     {
+         // third try, load from system vulkan
+@@ -554,9 +592,13 @@ int load_vulkan_driver(const char* driver_path)
+ #endif
+         };
+ #elif __APPLE__
++        // Kinolift patch 0003: absolute paths only (dyld looks for a bare name in the current
++        // directory), where Homebrew and the Vulkan SDK install these drivers
+         const char* well_known_path[] = {
+-            "libMoltenVK.dylib",
+-            "libvulkan_kosmickrisp.dylib"
++            "/usr/local/lib/libMoltenVK.dylib",
++            "/opt/homebrew/lib/libMoltenVK.dylib",
++            "/usr/local/lib/libvulkan_kosmickrisp.dylib",
++            "/opt/homebrew/lib/libvulkan_kosmickrisp.dylib"
+         };
+ #else
+         const char* well_known_path[] = {
+@@ -581,6 +623,11 @@ int load_vulkan_driver(const char* driver_path)
+             ret = load_vulkan_windows(well_known_path[i]);
+ #elif defined __ANDROID__
+             ret = load_vulkan_android(well_known_path[i]);
++#elif __APPLE__
++            if (access(well_known_path[i], F_OK) != 0)
++                continue;
++
++            ret = load_vulkan_linux(well_known_path[i]);
+ #else
+             ret = load_vulkan_linux(well_known_path[i]);
+ #endif
+@@ -596,17 +643,18 @@ int load_vulkan_driver(const char* driver_path)
+     }
+ #endif // __APPLE__
+ 
++#if !__APPLE__
+     if (ret != 0)
+     {
+         // finally, load from momoten
++        // (Kinolift patch 0003: not on Apple, where dyld would look for it in the current directory)
+ #if defined _WIN32
+         ret = load_vulkan_windows("momoten.dll");
+-#elif __APPLE__
+-        ret = load_vulkan_linux("libmomoten.dylib");
+ #else
+         ret = load_vulkan_linux("libmomoten.so");
+ #endif
+     }
++#endif // !__APPLE__
+ 
+     return ret;
+ #endif // __EMSCRIPTEN__

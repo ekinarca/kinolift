@@ -1,0 +1,102 @@
+{
+  "_source": "Live capture on an Apple M3 Ultra Mac with `cargo run -p kinolift-hw --example probe -- --raw`. No Vulkan loader was installed.",
+  "host": {
+    "cpu": {
+      "arch": "aarch64",
+      "brand": "Apple M3 Ultra",
+      "efficiency_cores": 8,
+      "features": [
+        "neon",
+        "fp16",
+        "dotprod",
+        "i8mm",
+        "bf16"
+      ],
+      "frequency_mhz": 4056,
+      "logical_cores": 32,
+      "performance_cores": 24,
+      "physical_cores": 32,
+      "vendor": "Apple"
+    },
+    "memory": {
+      "available_bytes": 236663209984,
+      "cgroup_limit_bytes": null,
+      "swap_total_bytes": 0,
+      "total_bytes": 274877906944
+    },
+    "os": {
+      "build": null,
+      "family": "macos",
+      "kernel": "25.4.0",
+      "machine_arch": "aarch64",
+      "name": "macOS 26.4.1 Tahoe",
+      "process_arch": "aarch64",
+      "translated": false,
+      "version": {
+        "major": 26,
+        "minor": 4,
+        "patch": 1
+      }
+    }
+  },
+  "observations": {
+    "dxgi": [],
+    "metal": [
+      {
+        "apple_family": 9,
+        "architecture": "applegpu_g15d",
+        "current_allocated": 81920,
+        "gpu_cores": 80,
+        "headless": false,
+        "low_power": false,
+        "mac2": true,
+        "metal3": true,
+        "metal4": true,
+        "name": "Apple M3 Ultra",
+        "pci_device_id": null,
+        "pci_vendor_id": null,
+        "recommended_working_set": 239143780352,
+        "registry_id": 4294968943,
+        "removable": false,
+        "unified_memory": true
+      }
+    ],
+    "nvidia_smi": [],
+    "nvml": null,
+    "sources": [
+      {
+        "devices": 0,
+        "duration_ms": 2,
+        "outcome": "ok",
+        "source": "host"
+      },
+      {
+        "devices": 0,
+        "duration_ms": 3,
+        "outcome": "unavailable",
+        "source": "vulkan"
+      },
+      {
+        "devices": 1,
+        "duration_ms": 17,
+        "outcome": "ok",
+        "source": "metal"
+      },
+      {
+        "devices": 1,
+        "duration_ms": 17,
+        "outcome": "ok",
+        "source": "iokit"
+      }
+    ],
+    "sysfs": null,
+    "vulkan": [],
+    "warnings": [
+      {
+        "code": "library_not_found",
+        "message": "no Vulkan loader found (tried libvulkan.1.dylib, libvulkan.dylib, /usr/local/lib/libvulkan.1.dylib, /opt/homebrew/lib/libvulkan.1.dylib, libMoltenVK.dylib, /usr/local/lib/libMoltenVK.dylib, /opt/homebrew/lib/libMoltenVK.dylib)",
+        "source": "vulkan"
+      }
+    ]
+  }
+}

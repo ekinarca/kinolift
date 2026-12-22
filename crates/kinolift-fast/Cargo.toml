@@ -1,0 +1,37 @@
+[package]
+name = "kinolift-fast"
+description = "Kinolift's fast tier: Real-ESRGAN-class models on ncnn, on any Vulkan GPU or the CPU, in blended tiles sized from the device's memory, with recovery from out-of-memory and device loss"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+keywords = ["upscaling", "super-resolution", "real-esrgan", "ncnn", "vulkan"]
+categories = ["multimedia::video", "multimedia::images", "computer-vision"]
+
+[dependencies]
+kinolift-engine = { path = "../kinolift-engine" }
+kinolift-media = { path = "../kinolift-media" }
+kinolift-ncnn = { path = "../kinolift-ncnn" }
+kinolift-plan = { path = "../kinolift-plan" }
+kinolift-proto = { path = "../kinolift-proto" }
+serde.workspace = true
+# The RAM free when a job starts; the same version and features as kinolift-hw.
+sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
+thiserror.workspace = true
+tracing = "0.1.41"
+
+[features]
+# Reads `KL_FAULT` (for example `oom@frame0:tile3,devlost@frame2,panic@tile5`)
+# when an upscaler is built and injects those failures into its tiles, so
+# recovery can be tested end to end on any device. Never enable in releases.
+fault-injection = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

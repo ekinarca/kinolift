@@ -1,0 +1,77 @@
+# cargo-deny policy for Kinolift (https://embarkstudios.github.io/cargo-deny/).
+#
+#   cargo deny --locked check                 # everything (CI runs it on every push and PR)
+#   cargo deny --locked check licenses bans sources
+#
+# Written for cargo-deny 0.22. CI installs a pinned, checksum-verified cargo-deny; see
+# .github/workflows/ci.yml.
+
+[graph]
+# Every target a release archive is built for, so platform-only crates (windows-*, libc on
+# Linux, objc2 on macOS, ...) are checked too, whatever machine runs the check.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+]
+all-features = true
+
+[output]
+feature-depth = 1
+
+[advisories]
+# RustSec vulnerability, unsound and notice advisories always fail. Unmaintained advisories fail
+# for direct dependencies of workspace crates (the default scope).
+# A yanked crate version usually means a serious bug or a broken release: refuse it.
+yanked = "deny"
+# Each entry needs a reason and a follow-up issue, e.g.
+#   { id = "RUSTSEC-0000-0000", reason = "not reachable from Kinolift: ...; tracked in #123" },
+ignore = []
+
+[licenses]
+# Licences third-party crates may use. Everything here is permissive and compatible with
+# distributing the kinolift binary under AGPL-3.0-only and the library crates under Apache-2.0.
+# Expressions such as "MIT OR Apache-2.0 OR LGPL-2.1-or-later" pass when one allowed choice exists.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "ISC",
+    "Unicode-3.0",
+]
+# Licence *files* are matched against SPDX texts; reject weak matches instead of guessing.
+confidence-threshold = 0.93
+exceptions = [
+    # The application crate (the `kinolift` binary) is AGPL-3.0-only; the library crates stay
+    # Apache-2.0. Scoped to this one crate so no third-party AGPL code can slip in unnoticed.
+    { allow = ["AGPL-3.0-only"], crate = "kinolift-cli" },
+]
+
+[licenses.private]
+ignore = false
+
+[bans]
+# Two windows-* generations are in the tree today; keep visible, do not fail on it.
+multiple-versions = "warn"
+# Path dependencies between workspace crates carry no version, which cargo-deny counts as a
+# wildcard because the crates are publishable. Raise to "deny" once internal crates are marked
+# `publish = false` (or their path dependencies get versions).
+wildcards = "warn"
+allow-wildcard-paths = true
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+deny = [
+    # Kinolift is a local tool with no network code today. If that changes, decide on a TLS
+    # stack deliberately (a pure-Rust one avoids a system OpenSSL dependency in release builds).
+    { crate = "openssl-sys", reason = "no network code; a TLS stack needs a deliberate decision" },
+]
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

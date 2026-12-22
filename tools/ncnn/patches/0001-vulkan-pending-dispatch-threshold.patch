@@ -1,0 +1,72 @@
+Kinolift patch 1/4 for ncnn 20261020 (7e36d25cb153092ba87a60530455c7376fedf452)
+vulkan: let Option override the pending dispatch threshold
+
+NetPrivate::forward_layer submits the recorded command buffer and waits for it whenever more
+than a threshold of workgroups is pending (VkCompute::pending_dispatch_total). The threshold
+comes from the device's rough score (32K for a score of 10 or less, up to 8M above 75), which
+keeps slow GPUs clear of driver watchdogs. MoltenVK reports Apple silicon as an integrated GPU
+with a rough score of 10, so a 512x512 Real-ESRGAN tile is cut into 37 submit-and-wait round
+trips; with a threshold of 1M it takes 2, with bit-identical output and about twice the
+throughput.
+
+Option::vulkan_pending_dispatch_threshold (0 = keep the rough-score choice, the default) lets the
+application choose. KINOLIFT_NCNN_PATCH_0001 tells code built against these headers that the
+field exists.
+
+Applied in order with the other patches of this directory by tools/ncnn/build.sh and
+tools/ncnn/build.ps1.
+
+diff --git a/src/net.cpp b/src/net.cpp
+index 34438ab..57935a3 100644
+--- a/src/net.cpp
++++ b/src/net.cpp
+@@ -294,6 +294,10 @@ int NetPrivate::forward_layer(int layer_index, std::vector<Mat>& blob_mats, std:
+     {
+         pending_dispatch_threshold = 256 * 1024; // 256K
+     }
++    if (opt.vulkan_pending_dispatch_threshold)
++    {
++        pending_dispatch_threshold = opt.vulkan_pending_dispatch_threshold;
++    }
+     if (cmd.pending_dispatch_total() > pending_dispatch_threshold)
+     {
+         cmd_submit_and_wait = true;
+diff --git a/src/option.cpp b/src/option.cpp
+index a6bfba4..876d396 100644
+--- a/src/option.cpp
++++ b/src/option.cpp
+@@ -47,6 +47,7 @@ Option::Option()
+     use_packing_layout = true;
+ 
+     vulkan_device_index = -1;
++    vulkan_pending_dispatch_threshold = 0;
+     use_bf16_packed = false;
+ 
+     use_tensor_storage = false;
+diff --git a/src/option.h b/src/option.h
+index 567ebb3..613ca29 100644
+--- a/src/option.h
++++ b/src/option.h
+@@ -6,6 +6,11 @@
+ 
+ #include "platform.h"
+ 
++#include <stdint.h>
++
++// Kinolift patch 0001: Option::vulkan_pending_dispatch_threshold
++#define KINOLIFT_NCNN_PATCH_0001 1
++
+ namespace ncnn {
+ 
+ #if NCNN_VULKAN
+@@ -113,6 +118,10 @@ public:
+     // the vulkan device
+     int vulkan_device_index;
+ 
++    // submit the recorded vulkan work and wait once more than this many workgroups are pending
++    // during forward. 0 = choose from the device rough score (32K to 8M), the default
++    uint32_t vulkan_pending_dispatch_threshold;
++
+     // enable options for gpu inference
+     bool use_bf16_packed;
+ 

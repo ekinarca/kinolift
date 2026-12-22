@@ -1,0 +1,379 @@
+# Release: on a v* tag, build Kinolift for five targets, package each as a self-contained archive,
+# smoke-test every archive on a fresh runner the way a user runs it, then publish the archives,
+# their SHA256SUMS and a build-provenance attestation as a GitHub release (a pre-release while
+# the version is 0.x). The notes are the version's section of CHANGELOG.md.
+#
+# tools/build-release.sh (.ps1 on Windows) remaps the runner's folders out of the program
+# (rustc --remap-path-prefix), and packaging fails if an archive would still name one
+# (tools/check-build-paths.py).
+#
+# Run it by hand (Actions > Release > Run workflow) for a dry run: everything but the publishing.
+# Do that on main before pushing a tag.
+#
+# No caches: everything in a release archive is built from source, or fetched and hash-checked,
+# within this run.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "10"
+  RUSTUP_MAX_RETRIES: "10"
+  # Keep in step with ci.yml.
+  RUSTUP_TOOLCHAIN: "1.96.0"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ENV_HINTS: "1"
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Version and tag
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
+          tag="v${version}"
+          if [ "${EVENT}" = push ]; then
+            if [ "${REF_NAME}" != "${tag}" ]; then
+              echo "::error title=Tag and version differ::the tag is ${REF_NAME}, but Cargo.toml says ${version}; the tag must be ${tag}"
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+              echo "::error title=Tag not on main::${tag} points at ${GITHUB_SHA}, which is not on main"
+              exit 1
+            fi
+          fi
+          case "${version}" in
+            0.*|*-*) prerelease=true ;;
+            *) prerelease=false ;;
+          esac
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "prerelease=${prerelease}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "### Kinolift ${version} (${tag}, pre-release: ${prerelease})" >> "${GITHUB_STEP_SUMMARY}"
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash tools/ci/release-notes.sh "${VERSION}" >> "${GITHUB_STEP_SUMMARY}"
+
+  models:
+    name: models
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Real-ESRGAN ncnn models
+        run: bash tools/models/fetch-dev-ncnn.sh
+      - name: realesr-general-x4v3 (converted from the PyTorch checkpoints)
+        run: bash tools/models/fetch-general.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: models
+          path: |
+            third_party/models
+            !third_party/models/downloads
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: [prepare, models]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux builds run on Ubuntu 22.04 so that they need glibc 2.35 at most (Ubuntu 22.04,
+          # Debian 12, Fedora 36 and newer); tools/package.sh fails if a build needs a newer glibc
+          # symbol. Both are native builds: no cross toolchain.
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+          # Cross-compiled on Apple silicon; the MoltenVK dylib is universal.
+          - os: macos-15
+            target: x86_64-apple-darwin
+            ncnn-arch: x86_64
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+    env:
+      TARGET: ${{ matrix.target }}
+      NCNN_ARCH: ${{ matrix.ncnn-arch }}
+      KINOLIFT_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "${RUSTUP_TOOLCHAIN}" --profile minimal --target "${TARGET}" --no-self-update
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: models
+          path: third_party/models
+      - name: Build ncnn
+        if: runner.os != 'Windows'
+        run: |
+          if [ -n "${NCNN_ARCH}" ]; then
+            bash tools/ncnn/build.sh --arch "${NCNN_ARCH}"
+          else
+            bash tools/ncnn/build.sh
+          fi
+      - name: Build ncnn
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/ncnn/build.ps1
+      - name: MoltenVK
+        if: runner.os == 'macOS'
+        run: bash tools/moltenvk/fetch.sh
+      - name: Build
+        if: runner.os != 'Windows'
+        run: bash tools/build-release.sh --target "${TARGET}"
+      - name: Build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/build-release.ps1 -Target $env:TARGET
+      - name: Package
+        if: runner.os != 'Windows'
+        run: bash tools/package.sh --target "${TARGET}" --out-dir dist
+      - name: Package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/package.ps1 -Target $env:TARGET -OutDir dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  smoke:
+    name: smoke (${{ matrix.target }})
+    needs: [prepare, build]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Fresh runners, newer than the build images. Only tools/ is checked out, into a
+          # subdirectory, so nothing at the build machine's source path can stand in for a file
+          # missing from the archive.
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            gpu: require
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            gpu: require
+          - os: macos-15
+            target: aarch64-apple-darwin
+            gpu: try
+          # Intel macOS runs under Rosetta 2 (Homebrew has no Intel FFmpeg bottles any more).
+          - os: macos-15
+            target: x86_64-apple-darwin
+            gpu: try
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+            gpu: try
+    env:
+      TARGET: ${{ matrix.target }}
+      GPU: ${{ matrix.gpu }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: src
+          sparse-checkout: tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: ${{ runner.temp }}/dist
+
+      - name: FFmpeg and Vulkan (Mesa lavapipe)
+        if: runner.os == 'Linux'
+        run: |
+          bash src/tools/ci/fetch-ffmpeg.sh --dest "${RUNNER_TEMP}/ci" >> "${GITHUB_PATH}"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libvulkan1 mesa-vulkan-drivers
+      - name: FFmpeg
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: FFmpeg and Vulkan (Mesa lavapipe)
+        if: runner.os == 'Windows'
+        id: mesa
+        shell: pwsh
+        run: |
+          ./src/tools/ci/fetch-ffmpeg.ps1 -Dest (Join-Path $env:RUNNER_TEMP 'ci') | Select-Object -Last 1 | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $dll = ./src/tools/ci/fetch-mesa.ps1 -Dest (Join-Path $env:RUNNER_TEMP 'ci') | Select-Object -Last 1
+          "driver=$dll" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Split-Path -Parent $dll | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Smoke test
+        if: runner.os != 'Windows'
+        run: |
+          bash src/tools/smoke-test.sh "${RUNNER_TEMP}/dist/kinolift-${VERSION}-${TARGET}.tar.gz" \
+            --expect-version "${VERSION}" --gpu "${GPU}" --work-dir "${RUNNER_TEMP}/smoke"
+      - name: Smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VULKAN_DRIVER: ${{ steps.mesa.outputs.driver }}
+        run: |
+          ./src/tools/smoke-test.ps1 (Join-Path $env:RUNNER_TEMP "dist\kinolift-${env:VERSION}-${env:TARGET}.zip") `
+            -ExpectVersion $env:VERSION -Gpu $env:GPU -VulkanDriver $env:VULKAN_DRIVER `
+            -WorkDir (Join-Path $env:RUNNER_TEMP 'smoke')
+      - name: Keep the smoke test's logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-logs-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/smoke/*.json
+            ${{ runner.temp }}/smoke/*.ndjson
+            ${{ runner.temp }}/smoke/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    name: publish
+    needs: [prepare, smoke]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the release and upload its assets
+      id-token: write # sign the provenance attestation (Sigstore)
+      attestations: write # store the provenance attestation
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Check the archives and write SHA256SUMS
+        working-directory: dist
+        run: |
+          archives=()
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin; do
+            archives+=("kinolift-${VERSION}-${target}.tar.gz")
+          done
+          archives+=("kinolift-${VERSION}-x86_64-pc-windows-msvc.zip")
+          for archive in "${archives[@]}"; do
+            [ -f "${archive}" ] || { echo "::error::${archive} is missing"; exit 1; }
+            sha256sum --check --strict "${archive}.sha256"
+          done
+          unexpected="$(find . -maxdepth 1 -type f ! -name 'kinolift-*' | sort)"
+          [ -z "${unexpected}" ] || { echo "::error::unexpected files: ${unexpected}"; exit 1; }
+          sha256sum "${archives[@]}" | LC_ALL=C sort -k 2 > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Release notes
+        run: |
+          notes="${RUNNER_TEMP}/notes.md"
+          bash tools/ci/release-notes.sh "${VERSION}" > "${notes}"
+          cat >> "${notes}" <<EOF
+
+          ---
+
+          ### Downloads
+
+          | System | Archive |
+          |---|---|
+          | Linux x86_64 (glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36 and later) | \`kinolift-${VERSION}-x86_64-unknown-linux-gnu.tar.gz\` |
+          | Linux arm64 (glibc 2.35 or newer) | \`kinolift-${VERSION}-aarch64-unknown-linux-gnu.tar.gz\` |
+          | macOS, Apple silicon | \`kinolift-${VERSION}-aarch64-apple-darwin.tar.gz\` |
+          | macOS, Intel | \`kinolift-${VERSION}-x86_64-apple-darwin.tar.gz\` |
+          | Windows x64 | \`kinolift-${VERSION}-x86_64-pc-windows-msvc.zip\` |
+
+          Each archive holds the \`kinolift\` program, the Real-ESRGAN models, MoltenVK (macOS) or the Visual C++ runtime (Windows), and every licence in \`LICENSES/\`. FFmpeg 7.1 or newer is not included: \`brew install ffmpeg\` on macOS, \`winget install Gyan.FFmpeg\` on Windows, your distribution's package on Linux where it is new enough (Ubuntu 24.04 ships 6.1: use a static build linked from https://ffmpeg.org/download.html with \`--ffmpeg-dir\`). \`kinolift doctor\` shows what Kinolift finds on your machine.
+
+          GPU on Linux: Kinolift uses the graphics card through Vulkan, which needs the Vulkan loader and a Vulkan driver: \`libvulkan1\` and \`mesa-vulkan-drivers\` (or NVIDIA's driver) on Debian and Ubuntu, \`vulkan-loader\` and \`mesa-vulkan-drivers\` on Fedora, \`vulkan-icd-loader\` and the driver's Vulkan package on Arch. Without them Kinolift runs on the CPU, which is much slower; \`kinolift doctor\` says which it found.
+
+          macOS: these builds are not notarized yet. After extracting, run \`xattr -dr com.apple.quarantine kinolift-${VERSION}-*-apple-darwin\` once.
+
+          Verify a download with \`sha256sum -c SHA256SUMS --ignore-missing\` (macOS: \`shasum -a 256 -c SHA256SUMS --ignore-missing\`) and its build provenance with \`gh attestation verify <archive> --repo ${GH_REPO}\`.
+          EOF
+          cat "${notes}"
+      - name: Publish the release
+        run: |
+          flags=()
+          if [ "${PRERELEASE}" = true ]; then flags+=(--prerelease); fi
+          if draft="$(gh release view "${TAG}" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            # A re-run after a failed upload: finish the draft, never touch a published release.
+            if [ "${draft}" != true ]; then
+              echo "::error title=Already published::release ${TAG} is published; its assets are not replaced"
+              exit 1
+            fi
+            gh release edit "${TAG}" --title "Kinolift ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md"
+          else
+            # A draft first, so the release never shows without its files.
+            gh release create "${TAG}" --verify-tag --draft --title "Kinolift ${VERSION}" \
+              --notes-file "${RUNNER_TEMP}/notes.md" "${flags[@]}"
+          fi
+          gh release upload "${TAG}" --clobber dist/kinolift-* dist/SHA256SUMS
+          gh release edit "${TAG}" --draft=false "${flags[@]}"
+          gh release view "${TAG}" --json url,isPrerelease,assets --jq '{url, isPrerelease, assets: [.assets[].name]}'

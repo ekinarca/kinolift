@@ -1,0 +1,24 @@
+[package]
+name = "kinolift-plan"
+description = "Planning for image and video restoration on memory-limited devices: tile grids with context and seam blending, memory budgets, and scene-aligned temporal chunks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+license = "Apache-2.0"
+keywords = ["video", "tiling", "upscaling", "restoration", "blending"]
+categories = ["multimedia::video", "algorithms"]
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

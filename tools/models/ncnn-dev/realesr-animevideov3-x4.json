@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "realesr-animevideov3-x4",
+  "param": "realesr-animevideov3-x4.param",
+  "bin": "realesr-animevideov3-x4.bin",
+  "param_sha256": "850a248e7c14c27e5bd8cf7265113a9441036a7db63963bb8aa5169d788a435e",
+  "bin_sha256": "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d",
+  "scale": 4,
+  "input_blob": "data",
+  "output_blob": "output",
+  "channel_order": "rgb",
+  "input_range": "unit",
+  "output_range": "unit",
+  "align": 1,
+  "pad": 10,
+  "context": 18,
+  "license": "BSD-3-Clause",
+  "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip",
+  "notes": "SRVGGNetCompact x4; output blob is the final BinaryOp Add. Context 18: 18 stacked 3x3 convolutions (receptive radius 18); tiled fp32 output matches whole-frame output."
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "realesr-animevideov3-x3",
+  "param": "realesr-animevideov3-x3.param",
+  "bin": "realesr-animevideov3-x3.bin",
+  "param_sha256": "d1a5755008791d09b57e3425fc9dd0bd26b00fdf79c606210bc0e693f8230881",
+  "bin_sha256": "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d",
+  "scale": 3,
+  "input_blob": "data",
+  "output_blob": "output",
+  "channel_order": "rgb",
+  "input_range": "unit",
+  "output_range": "unit",
+  "align": 1,
+  "pad": 10,
+  "context": 18,
+  "license": "BSD-3-Clause",
+  "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip",
+  "notes": "Same weights as x2/x4 with a bicubic 0.75x Interp after the x4 body (4 * 0.75 = 3). Context 18: 18 stacked 3x3 convolutions (receptive radius 18); tiled fp32 output matches whole-frame output."
+}
